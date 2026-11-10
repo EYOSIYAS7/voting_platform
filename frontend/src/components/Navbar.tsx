@@ -48,10 +48,6 @@ export function Navbar() {
 
   const closeMenu = () => setMenuOpen(false);
 
-  const userRoleLabel = user?.roles?.[0]
-    ? user.roles[0].replace('_', ' ')
-    : 'EMPLOYEE';
-
   return (
     <>
       <div className={styles.chrome}>
@@ -92,12 +88,8 @@ export function Navbar() {
                 <span className={styles.userName}>
                   {employee.firstName} {employee.lastName}
                 </span>
-                <span
-                  className={`${styles.userRole} ${
-                    isSysAdmin ? styles.userRoleAdmin : ''
-                  }`}
-                >
-                  {userRoleLabel}
+                <span className={styles.userPosition}>
+                  {employee.position?.name || 'Staff Member'}
                 </span>
               </div>
             </div>

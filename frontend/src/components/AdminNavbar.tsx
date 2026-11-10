@@ -82,7 +82,9 @@ export function AdminNavbar() {
               <span className={styles.userName}>
                 {employee ? `${employee.firstName} ${employee.lastName}` : (user?.email || 'Administrator')}
               </span>
-              <span className={styles.userRole}>System Administrator</span>
+              <span className={styles.userPosition}>
+                {employee?.position?.name || 'Administrator'}
+              </span>
             </div>
           </div>
 
