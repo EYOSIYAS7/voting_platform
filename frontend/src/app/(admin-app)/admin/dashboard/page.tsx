@@ -12,16 +12,6 @@ import {
   ElectionStatus,
   EmployeeStatus,
 } from '@/lib/types/api';
-import {
-  Building2,
-  Users,
-  Vote,
-  Activity,
-  ArrowRight,
-  ShieldCheck,
-  CheckCircle,
-  ExternalLink,
-} from 'lucide-react';
 import styles from './dashboard.module.css';
 
 const STATUS_LABELS: Record<ElectionStatus, string> = {
@@ -92,43 +82,23 @@ export default function AdminDashboardPage() {
       {/* Stats Row */}
       <div className={styles.statsGrid}>
         <div className={styles.statCard}>
-          <div className={styles.statIconWrap}>
-            <Building2 size={22} />
-          </div>
-          <div className={styles.statInfo}>
-            <span className={styles.statLabel}>Organizations</span>
-            <strong className={styles.statValue}>{organizations.length}</strong>
-          </div>
+          <span className={styles.statLabel}>Organizations</span>
+          <strong className={styles.statValue}>{organizations.length}</strong>
         </div>
 
         <div className={styles.statCard}>
-          <div className={styles.statIconWrap}>
-            <Users size={22} />
-          </div>
-          <div className={styles.statInfo}>
-            <span className={styles.statLabel}>Active Employees</span>
-            <strong className={styles.statValue}>{activeEmployees}</strong>
-          </div>
+          <span className={styles.statLabel}>Active Employees</span>
+          <strong className={styles.statValue}>{activeEmployees}</strong>
         </div>
 
         <div className={styles.statCard}>
-          <div className={styles.statIconWrap}>
-            <Vote size={22} />
-          </div>
-          <div className={styles.statInfo}>
-            <span className={styles.statLabel}>Total Elections</span>
-            <strong className={styles.statValue}>{elections.length}</strong>
-          </div>
+          <span className={styles.statLabel}>Total Elections</span>
+          <strong className={styles.statValue}>{elections.length}</strong>
         </div>
 
         <div className={styles.statCard}>
-          <div className={styles.statIconWrap} style={{ background: 'rgba(19, 122, 77, 0.12)', color: 'var(--color-success)' }}>
-            <Activity size={22} />
-          </div>
-          <div className={styles.statInfo}>
-            <span className={styles.statLabel}>Open Now</span>
-            <strong className={styles.statValue}>{activeElections}</strong>
-          </div>
+          <span className={styles.statLabel}>Open Now</span>
+          <strong className={styles.statValue}>{activeElections}</strong>
         </div>
       </div>
 
@@ -140,10 +110,7 @@ export default function AdminDashboardPage() {
             <h2 className={styles.sectionHeading}>Management Domains</h2>
             <div className={styles.quickCardsGrid}>
               <Link href="/admin/organization" className={styles.quickCard}>
-                <div className={styles.quickCardHeader}>
-                  <Building2 size={20} />
-                  <ArrowRight size={16} />
-                </div>
+                <span className={styles.quickCardIndex}>01</span>
                 <h3 className={styles.quickCardTitle}>Structure & Units</h3>
                 <p className={styles.quickCardDesc}>
                   Configure organizational entities, hierarchical unit trees, and rank levels.
@@ -151,10 +118,7 @@ export default function AdminDashboardPage() {
               </Link>
 
               <Link href="/admin/employees" className={styles.quickCard}>
-                <div className={styles.quickCardHeader}>
-                  <Users size={20} />
-                  <ArrowRight size={16} />
-                </div>
+                <span className={styles.quickCardIndex}>02</span>
                 <h3 className={styles.quickCardTitle}>Employees & Accounts</h3>
                 <p className={styles.quickCardDesc}>
                   Register personnel, issue login credentials, and assign role scopes.
@@ -162,10 +126,7 @@ export default function AdminDashboardPage() {
               </Link>
 
               <Link href="/admin/elections" className={styles.quickCard}>
-                <div className={styles.quickCardHeader}>
-                  <Vote size={20} />
-                  <ArrowRight size={16} />
-                </div>
+                <span className={styles.quickCardIndex}>03</span>
                 <h3 className={styles.quickCardTitle}>Elections Audit</h3>
                 <p className={styles.quickCardDesc}>
                   Monitor lifecycle statuses and inspect blockchain state across all elections.
@@ -275,8 +236,7 @@ export default function AdminDashboardPage() {
           </dl>
 
           <div className={styles.noticeBox}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 600, marginBottom: '0.3rem' }}>
-              <ShieldCheck size={15} style={{ color: 'var(--color-accent)' }} />
+            <div style={{ fontWeight: 600, marginBottom: '0.3rem', color: 'var(--text)' }}>
               <span>Architectural Model</span>
             </div>
             System Administrators govern off-chain organizational hierarchies and registries.

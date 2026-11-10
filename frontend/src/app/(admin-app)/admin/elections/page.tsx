@@ -4,14 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { electionsApi } from '@/lib/api/elections';
 import { Election, ElectionStatus } from '@/lib/types/api';
-import {
-  Vote,
-  Search,
-  CheckCircle,
-  Clock,
-  Layers,
-  ArrowRight,
-} from 'lucide-react';
+import { Search } from 'lucide-react';
 import styles from './admin-elections.module.css';
 
 const STATUS_LABELS: Record<ElectionStatus, string> = {
@@ -125,7 +118,6 @@ export default function AdminElectionsAuditPage() {
             </div>
           ) : filteredElections.length === 0 ? (
             <div className={styles.emptyState}>
-              <Vote size={32} style={{ margin: '0 auto 0.75rem', opacity: 0.5 }} />
               <p>No elections found matching the selected filters.</p>
             </div>
           ) : (
@@ -168,11 +160,10 @@ export default function AdminElectionsAuditPage() {
                     <td>
                       {election.onChainElectionId ? (
                         <span className={styles.onChainBadge}>
-                          <CheckCircle size={14} />
-                          <span>On-Chain #{election.onChainElectionId}</span>
+                          On-Chain #{election.onChainElectionId}
                         </span>
                       ) : (
-                        <span className={styles.offChainBadge}>Off-Chain (Draft/Unpublished)</span>
+                        <span className={styles.offChainBadge}>Off-Chain (Draft)</span>
                       )}
                     </td>
                     <td style={{ textAlign: 'right' }}>
@@ -181,8 +172,7 @@ export default function AdminElectionsAuditPage() {
                         className="btn btn-ghost btn-sm"
                         title="Inspect election audit trail"
                       >
-                        <span>Inspect</span>
-                        <ArrowRight size={13} />
+                        Inspect
                       </Link>
                     </td>
                   </tr>

@@ -7,100 +7,48 @@ import { useAuthStore } from "@/lib/store/useAuthStore";
 import { LoginModal } from "@/components/LoginModal";
 import styles from "./landing.module.css";
 
-const FEATURES = [
+const INVARIANTS = [
   {
-    icon: (
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-      </svg>
-    ),
-    title: "Immutable Ballots",
-    body: "Every vote is a signed transaction written to the ledger. Once cast, it cannot be altered, forged, or deleted.",
+    code: "INV-01",
+    title: "Decoupled Identity & Absolute Secrecy",
+    body: "Database records store only participation flags (hasVoted: true, votedAt). Zero foreign keys or logs connect an employee to their candidate selection.",
   },
   {
-    icon: (
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <circle cx="12" cy="12" r="10" />
-        <polyline points="12 6 12 12 16 14" />
-      </svg>
-    ),
-    title: "Real-time Tallying",
-    body: "Results update with every new block. No waiting period — the tally is continuously synchronized and verifiable.",
+    code: "INV-02",
+    title: "Immutable EVM Blockchain Ledger",
+    body: "Every ballot cast is signed into an immutable block on Hyperledger Besu. Once written, tallies cannot be altered, forged, deleted, or backdated.",
   },
   {
-    icon: (
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-      </svg>
-    ),
-    title: "Organizational Hierarchy",
-    body: "Dynamic database-driven directorates, divisions, and positions govern scoped voter and candidate eligibility.",
+    code: "INV-03",
+    title: "Zero-Gas Relayer Pattern",
+    body: "Employees sign in with enterprise credentials without browser wallets or gas tokens. Server relayer wallets sign transactions with in-memory mutex nonce serialization.",
   },
   {
-    icon: (
-      <svg
-        width="22"
-        height="22"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      >
-        <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-      </svg>
-    ),
-    title: "Transparent Audit",
-    body: "Full on-chain history. Any auditor can mathematically verify the complete cryptoledger trail at any time.",
+    code: "INV-04",
+    title: "Hierarchical Eligibility Engine",
+    body: "Dynamic directorates, divisions, and rank positions govern voter rolls. Non-destructive upsert ensures eligible participants are verified without risking active ballots.",
   },
 ];
 
 const STEPS = [
   {
     num: "01",
-    label: "Authenticate Employee Identity",
-    desc: "Sign in with your verified institutional account. The system evaluates your organizational scope and eligibility.",
+    label: "Institutional Authentication",
+    desc: "Sign in with verified INSA credentials. The authorization engine validates your active organizational unit and assigned position rank.",
   },
   {
     num: "02",
-    label: "Organizational Eligibility Verification",
-    desc: "Your directorate, position rank, and tenure automatically determine which elections you are eligible to participate in.",
+    label: "Eligibility Verification",
+    desc: "The system matches your profile against election rules (unit scope, tenure requirements, rank thresholds) to unlock eligible ballots.",
   },
   {
     num: "03",
-    label: "Cast Immutable On-Chain Vote",
-    desc: "Submit your choice. The secure server relay wallet signs and writes an immutable transaction to the blockchain ledger on your behalf.",
+    label: "Zero-Gas Ledger Commit",
+    desc: "Your candidate choice is sealed on Hyperledger Besu via our relayer. An opaque cryptographic voterRef is emitted without linking your identity to your vote.",
   },
 ];
+
+const DOCS_URL = process.env.NEXT_PUBLIC_DOCS_URL || "http://localhost:3002";
 
 export default function LandingPage() {
   const router = useRouter();
@@ -122,32 +70,20 @@ export default function LandingPage() {
 
   return (
     <div className={styles.root}>
-      {/* ── Ambient background ── */}
-      <div className={styles.bg} aria-hidden="true">
-        <div className={styles.blob1} />
-        <div className={styles.blob2} />
-        <div className={styles.grid} />
-      </div>
-
       {/* ── Top bar ── */}
       <header className={styles.topbar}>
-        <span className={styles.wordmark}>
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
+        <div className={styles.brand}>
+          <img src="/LOGO.png" alt="INSA Logo" className={styles.brandLogo} />
+        </div>
+        <nav className={styles.topNav} aria-label="Portal Navigation">
+          <a
+            href={DOCS_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={styles.topLink}
           >
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-          </svg>
-          INSA E-Voting
-        </span>
-        <nav className={styles.topNav} aria-label="Quick access">
+            Documentation
+          </a>
           {isAuthenticated ? (
             <>
               <Link href="/dashboard" className={styles.topLink}>
@@ -156,13 +92,7 @@ export default function LandingPage() {
               <button
                 type="button"
                 onClick={logout}
-                className={styles.topLink}
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  cursor: "pointer",
-                  font: "inherit",
-                }}
+                className={styles.signOutBtn}
               >
                 Sign Out
               </button>
@@ -171,26 +101,16 @@ export default function LandingPage() {
             <button
               type="button"
               onClick={() => setLoginModalOpen(true)}
-              className={styles.topLink}
-              style={{
-                background: "var(--color-accent)",
-                color: "#FFFFFF",
-                border: "none",
-                borderRadius: "4px",
-                padding: "0.35rem 0.85rem",
-                cursor: "pointer",
-                font: "inherit",
-                fontWeight: 600,
-              }}
+              className={styles.signInBtn}
             >
-              Sign In
+              Employee Sign In
             </button>
           )}
         </nav>
       </header>
 
       <main id="main">
-        {/* ── Hero Section (with layered visual stage) ── */}
+        {/* ── Hero Section ── */}
         <section
           className={`${styles.hero} ${mounted ? styles.heroVisible : ""}`}
           aria-labelledby="hero-heading"
@@ -199,16 +119,16 @@ export default function LandingPage() {
             {/* Left Column: Text & Actions */}
             <div className={styles.heroTextCol}>
               <h1 id="hero-heading" className={styles.heroTitle}>
-                Votes that cannot
+                Internal Institutional Elections,
                 <br />
-                <em>be questioned.</em>
+                <em>Anchored by Blockchain.</em>
               </h1>
 
               <p className={styles.heroSub}>
-                A cryptographically secured, institutional voting platform for
-                the Information Network Security Administration (INSA),
-                engineered for absolute integrity, tamper-proof verification,
-                and democratic transparency.
+                Cryptographically secured digital voting engineered for the Information
+                Network Security Administration (INSA). Pairing enterprise zero-gas credentials
+                with an immutable EVM-compatible ledger—guaranteeing provable fairness, absolute
+                ballot secrecy, and mathematical auditability.
               </p>
 
               <div className={styles.heroCtas}>
@@ -217,35 +137,21 @@ export default function LandingPage() {
                   id="cta-start-voting"
                   className={styles.ctaPrimary}
                   onClick={handleStartVoting}
-                  style={{ border: "none", cursor: "pointer" }}
                 >
-                  Start Voting
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M5 12h14M12 5l7 7-7 7" />
-                  </svg>
+                  Enter Voter Portal
                 </button>
               </div>
 
               <div
                 className={styles.heroStats}
                 role="list"
-                aria-label="Platform statistics"
+                aria-label="Platform specifications"
               >
                 {[
-                  { val: "Besu", label: "Private Ledger" },
-                  { val: "1-Vote", label: "Cryptographic Rule" },
-                  { val: "100%", label: "On-Chain Audit" },
-                  { val: "Instant", label: "Live Tally" },
+                  { val: "Besu 1337", label: "Ledger Network" },
+                  { val: "Zero-Gas", label: "Server Relayer" },
+                  { val: "Zero PII", label: "On-Chain Boundary" },
+                  { val: "100%", label: "Tamper-Evident" },
                 ].map(({ val, label }) => (
                   <div key={label} className={styles.heroStat} role="listitem">
                     <strong>{val}</strong>
@@ -255,15 +161,15 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Right Column: Layered Holographic Ballot Stage (voting.png & voting2.jpg) */}
+            {/* Right Column: Ledger Proof Stage */}
             <div className={styles.heroVisualStage} aria-hidden="true">
-              {/* Primary Digital Ballot Card (voting2.jpg) */}
               <div className={styles.stageCardPrimary}>
                 <div className={styles.stageCardHeader}>
                   <div className={styles.stageLedgerBadge}>
                     <span className={styles.stageLedgerDot} />
-                    Besu Ledger Verified
+                    Besu Node Consensus Online
                   </div>
+                  <span className={styles.stageBlockNum}>Block #519,420</span>
                 </div>
 
                 <div className={styles.stageImageWrap}>
@@ -278,120 +184,72 @@ export default function LandingPage() {
                 <div className={styles.stageCardFooter}>
                   <div className={styles.stageMeta}>
                     <span className={styles.stageMetaTitle}>
-                      E-Ballot Block Stream
+                      Ballot Secrecy Protocol
                     </span>
                     <span className={styles.stageMetaHash}>
-                      0x71...88c4 · Block #519,420
+                      voterRef = keccak256(employeeId)
                     </span>
                   </div>
-                  <div className={styles.stageVerifyIcon}>
-                    <svg
-                      width="13"
-                      height="13"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2.8"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <polyline points="20 6 9 17 4 12" />
-                    </svg>
-                    Sealed
+                  <div className={styles.stageVerifyTag}>
+                    Cryptographically Sealed
                   </div>
-                </div>
-              </div>
-
-              {/* Secondary Floating Democratic Card (voting.png) */}
-              <div className={styles.stageCardSecondary}>
-                <div className={styles.stageThumbWrap}>
-                  <img
-                    src="/voting.png"
-                    alt="Collective institutional voting consensus"
-                    className={styles.stageThumb}
-                  />
-                </div>
-                <div className={styles.stageThumbBanner}>
-                  <span className={styles.stageThumbText}>
-                    Collective Mandate
-                  </span>
-                  <span className={styles.stageThumbSub}>INSA Scoped Vote</span>
                 </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* ── Features grid ── */}
+        {/* ── Architecture & Security Invariants ── */}
         <section className={styles.features} aria-labelledby="features-heading">
           <div className={styles.sectionHeader}>
-            <h2 id="features-heading">Built for Sovereign Integrity</h2>
+            <span className={styles.sectionTag}>Core System Architecture</span>
+            <h2 id="features-heading">Engineered for Sovereign Integrity</h2>
             <p>
-              Every design decision was made with one goal: elections that
-              anyone can verify and no one can manipulate.
+              Dual-layer architecture isolates employee PII in secure PostgreSQL storage
+              while committing immutable tallies to private blockchain consensus.
             </p>
           </div>
 
           <div className={styles.featureGrid} role="list">
-            {FEATURES.map((f, i) => (
+            {INVARIANTS.map((inv) => (
               <article
-                key={f.title}
+                key={inv.code}
                 className={styles.featureCard}
                 role="listitem"
-                style={{ animationDelay: `${i * 80}ms` }}
               >
-                <div className={styles.featureIcon} aria-hidden="true">
-                  {f.icon}
-                </div>
-                <h3>{f.title}</h3>
-                <p>{f.body}</p>
+                <span className={styles.invariantCode}>{inv.code}</span>
+                <h3>{inv.title}</h3>
+                <p>{inv.body}</p>
               </article>
             ))}
           </div>
         </section>
 
-        {/* ── How it works ── */}
+        {/* ── How It Works ── */}
         <section className={styles.howItWorks} aria-labelledby="how-heading">
           <div className={styles.howInner}>
             <div className={styles.howText}>
+              <span className={styles.sectionTag}>Voting Workflow</span>
               <h2 id="how-heading">
-                From identity to
+                From Enterprise Identity
                 <br />
-                verified ballot
+                to Immutable Ballot
               </h2>
               <p>
-                Participation takes three secure steps. Your identity stays
-                protected through role-based organizational scoping and
-                cryptographically signed transactions.
+                Participation takes three verified steps. Employees vote seamlessly
+                without managing private keys or purchasing gas, while the ledger guarantees
+                their ballot is mathematically tamper-proof.
               </p>
               <button
                 type="button"
                 className={styles.ctaPrimary}
                 onClick={handleStartVoting}
-                style={{
-                  marginTop: "1.75rem",
-                  display: "inline-flex",
-                  border: "none",
-                  cursor: "pointer",
-                }}
+                style={{ marginTop: "1.5rem" }}
               >
-                Start voting
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
-                >
-                  <path d="M5 12h14M12 5l7 7-7 7" />
-                </svg>
+                Access Ballots
               </button>
             </div>
-            <ol className={styles.stepsList} aria-label="How voting works">
+            <ol className={styles.stepsList} aria-label="How institutional voting works">
               {STEPS.map((s) => (
                 <li key={s.num} className={styles.stepItem}>
                   <span className={styles.stepNum} aria-hidden="true">
@@ -407,65 +265,23 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ── Voter Portal CTA ── */}
+        {/* ── Access Portal ── */}
         <section className={styles.dualCta} aria-labelledby="cta-heading">
-          <h2 id="cta-heading" className="sr-only">
-            Voter Portal
-          </h2>
-          <div className={styles.dualGrid} style={{ gridTemplateColumns: "1fr", maxWidth: 680, margin: "0 auto" }}>
-            <div className={styles.dualCard} id="voter-portal">
-              <div
-                className={styles.dualCardBackdrop}
-                style={{ backgroundImage: "url('/voting2.jpg')" }}
-                aria-hidden="true"
-              />
-              <div className={styles.dualCardContent}>
-                <div className={styles.dualCardIcon} aria-hidden="true">
-                  <svg
-                    width="28"
-                    height="28"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                    <circle cx="9" cy="7" r="4" />
-                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                  </svg>
-                </div>
-                <h3>Voter Dashboard</h3>
-                <p>
-                  Browse open elections, review approved candidates, and cast
-                  your signed on-chain ballot. Your vote is permanent,
-                  tamper-evident, and publicly verifiable.
-                </p>
-                <button
-                  type="button"
-                  id="link-voter-dashboard"
-                  onClick={handleStartVoting}
-                  className={styles.dualLink}
-                  style={{ border: "none", cursor: "pointer", background: "none", font: "inherit", textAlign: "left", padding: 0 }}
-                >
-                  Enter Dashboard
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <path d="M5 12h14M12 5l7 7-7 7" />
-                  </svg>
-                </button>
-              </div>
+          <div className={styles.singleGrid}>
+            <div className={styles.dualCard}>
+              <span className={styles.portalTag}>Employee Portal</span>
+              <h3 id="cta-heading">Voter Dashboard</h3>
+              <p>
+                Browse active elections, review vetted candidate nominations,
+                and cast verified on-chain ballots within your organizational unit.
+              </p>
+              <button
+                type="button"
+                onClick={handleStartVoting}
+                className={styles.portalActionBtn}
+              >
+                Sign In to Vote →
+              </button>
             </div>
           </div>
         </section>
@@ -473,11 +289,15 @@ export default function LandingPage() {
 
       {/* ── Footer ── */}
       <footer className={styles.footer}>
-        <span>
-          <strong>Information Network Security Administration (INSA)</strong> ·
-          Sovereign E-Voting Platform
-        </span>
-        <span>Hyperledger Besu Enterprise · {new Date().getFullYear()}</span>
+        <div className={styles.footerContent}>
+          <span>
+            <strong>Information Network Security Administration (INSA)</strong> ·
+            Internal Blockchain Voting Platform
+          </span>
+          <span className={styles.footerTech}>
+            Hyperledger Besu Consortium · PostgreSQL 16 · Zero-Gas Relayer
+          </span>
+        </div>
       </footer>
 
       {/* Login Modal */}

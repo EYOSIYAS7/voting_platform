@@ -2,6 +2,11 @@ import defaultMdxComponents from 'fumadocs-ui/mdx';
 import type { MDXComponents } from 'mdx/types';
 import { OpenAPIPage } from './api-page';
 import { Mermaid } from './mermaid';
+import { ArchitectureTopology } from './diagrams/architecture-topology';
+import { LifecycleStateMachine } from './diagrams/lifecycle-state-machine';
+import { VoterRollPipeline } from './diagrams/voter-roll-pipeline';
+import { VerificationHierarchy } from './diagrams/verification-hierarchy';
+import { ApiFlow } from './diagrams/api-flow';
 
 function extractText(node: any): string {
   if (!node) return '';
@@ -16,6 +21,11 @@ export function getMDXComponents(components?: MDXComponents) {
     ...defaultMdxComponents,
     OpenAPIPage,
     Mermaid,
+    ArchitectureTopology,
+    LifecycleStateMachine,
+    VoterRollPipeline,
+    VerificationHierarchy,
+    ApiFlow,
     pre: (props: any) => {
       const isMermaid =
         props['data-language'] === 'mermaid' ||

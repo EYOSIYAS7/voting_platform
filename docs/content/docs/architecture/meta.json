@@ -1,10 +1,4 @@
 {
-  "title": "Architecture & Workflows",
-  "icon": "Layers",
-  "pages": [
-    "system-overview",
-    "election-lifecycle",
-    "voting-protocol"
-  ]
+  "title": "Architecture",
+  "pages": ["system-overview", "ballot-secrecy", "election-lifecycle"]
 }
-

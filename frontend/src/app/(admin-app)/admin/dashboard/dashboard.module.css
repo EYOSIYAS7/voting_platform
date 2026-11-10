@@ -45,52 +45,35 @@
 }
 
 .statCard {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--r-md);
-  padding: 1.25rem 1.15rem;
+  padding: 1.15rem 1.25rem;
   display: flex;
-  align-items: center;
-  gap: 1rem;
+  flex-direction: column;
+  gap: 0.35rem;
   box-shadow: var(--shadow-sm);
-  transition: transform var(--t-fast), border-color var(--t-fast);
+  transition: border-color var(--t-fast);
 }
 
 .statCard:hover {
-  border-color: var(--color-border-2);
-}
-
-.statIconWrap {
-  width: 44px;
-  height: 44px;
-  border-radius: var(--r-md);
-  background: var(--color-accent-dim);
-  color: var(--color-accent);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.statInfo {
-  display: flex;
-  flex-direction: column;
+  border-color: var(--silver);
 }
 
 .statLabel {
-  font-size: 0.775rem;
-  font-weight: 600;
+  font-size: 0.72rem;
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--color-text-3);
-  margin-bottom: 0.25rem;
+  letter-spacing: 0.05em;
+  color: var(--text-muted);
 }
 
 .statValue {
+  font-family: var(--font-mono);
   font-size: 1.65rem;
-  font-weight: 700;
-  color: var(--color-text);
-  line-height: 1;
+  font-weight: 600;
+  color: var(--text);
+  line-height: 1.1;
 }
 
 /* Two-column layout */
@@ -135,29 +118,27 @@
 }
 
 .quickCard {
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: var(--r-md);
   padding: 1.25rem;
   text-decoration: none;
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  transition: all var(--t-fast);
+  gap: 0.5rem;
+  transition: border-color var(--t-fast);
   box-shadow: var(--shadow-sm);
 }
 
 .quickCard:hover {
-  border-color: var(--color-accent);
-  transform: translateY(-2px);
-  box-shadow: var(--shadow-panel);
+  border-color: var(--primary);
 }
 
-.quickCardHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  color: var(--color-accent);
+.quickCardIndex {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--silver);
 }
 
 .quickCardTitle {

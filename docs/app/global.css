@@ -10,3 +10,83 @@ html > body[data-scroll-locked] {
   margin-right: 0px !important;
   --removed-body-scroll-bar-size: 0px !important;
 }
+
+/* ──────────────── Mermaid Diagram Typography & Contrast ──────────────── */
+
+.mermaid-wrapper {
+  margin-top: 2rem;
+  margin-bottom: 2rem;
+  padding: 1.5rem;
+  border-radius: 1rem;
+  overflow-x: auto;
+}
+
+.mermaid-wrapper svg {
+  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+}
+
+/* Light Mode SVG Contrast */
+.mermaid-wrapper text {
+  fill: #0f172a !important;
+}
+
+.mermaid-wrapper .messageText {
+  fill: #0f172a !important;
+  stroke: none !important;
+}
+
+.mermaid-wrapper .noteText {
+  fill: #0f172a !important;
+  stroke: none !important;
+}
+
+.mermaid-wrapper .labelText {
+  fill: #0f172a !important;
+}
+
+.mermaid-wrapper .actor text {
+  fill: #0f172a !important;
+  font-weight: 600;
+}
+
+.mermaid-wrapper .node text {
+  fill: #0f172a !important;
+}
+
+.mermaid-wrapper .note {
+  fill: #f0f9ff !important;
+  stroke: #0284c7 !important;
+}
+
+/* Dark Mode SVG High Contrast (Prevents dark-on-dark illegibility) */
+.dark .mermaid-wrapper text {
+  fill: #f8fafc !important;
+}
+
+.dark .mermaid-wrapper .messageText {
+  fill: #f1f5f9 !important;
+  stroke: none !important;
+}
+
+.dark .mermaid-wrapper .noteText {
+  fill: #f8fafc !important;
+  stroke: none !important;
+}
+
+.dark .mermaid-wrapper .labelText {
+  fill: #f1f5f9 !important;
+}
+
+.dark .mermaid-wrapper .actor text {
+  fill: #f8fafc !important;
+  font-weight: 600;
+}
+
+.dark .mermaid-wrapper .node text {
+  fill: #f8fafc !important;
+}
+
+.dark .mermaid-wrapper .note {
+  fill: #1e293b !important;
+  stroke: #38bdf8 !important;
+}

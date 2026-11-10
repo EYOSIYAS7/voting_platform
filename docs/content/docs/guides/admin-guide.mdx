@@ -1,71 +1,69 @@
 ---
-title: Administrator Guide
-description: Step-by-step instructions for Election Administrators and System Admins
+title: Election Administrator Guide
+description: Step-by-step instructions for managing elections, voter rolls, and candidate approval
 ---
 
 # Election Administrator Guide
 
-Election Administrators (`ELECTION_ADMIN`) and System Administrators (`SYSTEM_ADMIN`) manage election creation, candidate nominations, voter eligibility rules, and blockchain synchronization.
+Election Administrators (`ELECTION_ADMIN`) and System Administrators (`SYSTEM_ADMIN`) control the election lifecycle, configure granular organizational eligibility rules, approve candidates, and initiate on-chain voting.
 
 ---
 
 ## 1. Creating a New Election
 
-1. Navigate to **Managed Elections** (`/my-elections`).
+1. Navigate to the **Admin Workspace** at `/my-elections`.
 2. Click **Create New Election**.
-3. Fill in the election parameters:
-   - **Title & Description**: Detailed summary of the election purpose.
+3. Configure the election settings:
+   - **Title & Description**: Detailed summary of the ballot's purpose.
    - **Ballot Type**:
-     - *Organization-Wide*: Open to all eligible employees across the enterprise.
-     - *Unit-Scoped*: Restricted to a specific department or division.
-   - **Maximum Candidates**: Cap on the number of approved candidates allowed on the ballot.
+     - *General (Organization-Wide)*: Open to all employees across the enterprise.
+     - *Unit-Scoped*: Restricted to a specific division or department (e.g. "Engineering" and all child teams).
+     - *Position-Scoped*: Restricted to employees holding specific job roles.
    - **Timeline Configuration**:
      - *Registration Deadline*: When candidate nominations close.
-     - *Voting Start Date*: When live voting begins (auto-starts if untouched).
-     - *Voting End Date*: When voting concludes (auto-ends if untouched).
-4. Click **Create Election**. The election is created in `DRAFT` status.
+     - *Voting Start Date*: When live voting begins (auto-activates if untouched).
+     - *Voting End Date*: When voting concludes (auto-closes if untouched).
+   - **Max Candidates Allowed**: Cap on ballot nominations (0 = unlimited).
+4. Click **Create Election**. The election is saved in `DRAFT` status.
 
 ---
 
-## 2. Configuring Eligibility Rules
+## 2. Configuring Eligibility Rules & Computing Voter Rolls
 
-1. Open the election management workspace (`/my-elections/:id`).
-2. Select the **Rules & Voter Roll** tab.
-3. Click **Add Rule**:
-   - **Department Scope**: Select an organizational unit and toggle whether to include all sub-departments.
-   - **Allowed Positions**: Select specific job roles eligible to vote.
-   - **Minimum Tenure**: Specify minimum service months required.
-4. Click **Compute Voter Roll**:
-   - The eligibility engine scans all active employees against the configured rules.
-   - Eligible employee records are generated in the voter roll table.
+<VoterRollPipeline />
+
+### Invariant 4: Non-Destructive Voter Roll Upsert
+When administrators click **Compute Voter Roll** (e.g. after adding a new department rule or onboarding new hires):
+- The system **NEVER** wipes or resets the voter table.
+- Existing records where `hasVoted: true`, `txHash`, and `votedAt` are populated are **strictly preserved**:
+  ```typescript
+  if (existingVoter) {
+    existingVoter.isEligible = isEligible;
+    // hasVoted, txHash, and votedAt ARE PRESERVED
+    await this.voterRepo.save(existingVoter);
+  }
+  ```
+- Double-voting is mathematically and structurally impossible, even if voter rolls are re-computed during active voting.
 
 ---
 
 ## 3. Managing Candidate Applications
 
 1. Switch to the **Candidates** tab in the management workspace.
-2. **Reviewing Applications**:
-   - For pending nominations, click **Approve** to accept the nominee onto the ballot, or **Reject** (with a mandatory feedback reason).
-3. **Manual Nomination**:
-   - Administrators can directly nominate an eligible employee using the **Nominate Candidate** button.
+2. Review pending candidate applications submitted by employees:
+   - Click **Approve** to accept the candidate onto the ballot.
+   - Click **Reject** (with a mandatory feedback reason) to disqualify an applicant.
+3. Administrators can also directly nominate candidates using the **Nominate Candidate** modal.
 
 ---
 
 ## 4. Starting Live Voting (Unified Action)
 
-When the registration and review phases are complete:
+When candidate review and voter roll computations are complete:
 1. Click **Start Live Voting & Publish to Chain**.
-2. This single action atomically:
-   - Updates the election status to `ACTIVE`.
+2. This single unified action:
+   - Updates election status from `UPCOMING` to `ACTIVE`.
+   - Acquires the relayer in-memory mutex lock.
    - Deploys the election smart contract on-chain (`onChainElectionId`).
-   - Assigns on-chain ballot slots to all approved candidates (`onChainCandidateIndex`).
-   - Finalizes the voter roll.
-
----
-
-## 5. Concluding Elections & Reviewing Results
-
-- Elections automatically conclude once the configured `endDate` is reached.
-- Alternatively, administrators can click **End Voting & Conclude** to close voting ahead of schedule.
-- Once ended, immutable cryptographic tallies are fetched directly from the smart contract and displayed on the results dashboard.
-
+   - Registers all approved candidate ballot slots sequentially.
+3. The election is now live, and eligible voters can immediately cast ballots!

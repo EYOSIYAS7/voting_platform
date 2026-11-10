@@ -1,0 +1,62 @@
+---
+title: Cryptographic Verification Overview
+description: The three-tier verification hierarchy and zero-trust audit architecture
+---
+
+# Cryptographic Verification Overview
+
+A foundational pillar of the Organizational Voting Platform is **Zero-Trust Auditability**: neither voters nor external compliance auditors are required to trust the database, the server administrators, or the web application tier.
+
+Every election generates an immutable, mathematically verifiable ledger that can be inspected directly on-chain.
+
+---
+
+## 1. The Three Verification Tiers
+
+The platform structures cryptographic auditing into three distinct tiers of assurance:
+
+<VerificationHierarchy />
+
+---
+
+## 2. Independent Auditor Interaction Flow
+
+External auditors (e.g. employee union representatives, external audit firms, corporate boards) do not need database credentials. They verify elections using direct, read-only JSON-RPC calls against the EVM node:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Auditor as Compliance Auditor
+  participant RPC as EVM JSON-RPC (Besu / Sepolia)
+  participant Contract as VotingPlatform.sol
+
+  Note over Auditor,Contract: 1. Mathematical Tally Reconciliation
+  Auditor->>RPC: eth_call getElection(electionId)
+  RPC->>Contract: Read totalVotes
+  Contract-->>RPC: totalVotes = 142
+  RPC-->>Auditor: Return totalVotes (142)
+
+  loop For each candidate slot 0..N
+    Auditor->>RPC: eth_call getCandidate(electionId, slotIndex)
+    Contract-->>RPC: Read (name, voteCount)
+    RPC-->>Auditor: Candidate A: 85, Candidate B: 57
+  end
+  Note over Auditor: Assert: 85 + 57 == 142 (Zero Variance)
+
+  Note over Auditor,Contract: 2. Double-Voting & Sybil Audit
+  Auditor->>RPC: eth_getLogs {topics: [VoteCast, electionId]}
+  RPC-->>Auditor: 142 Event Logs with voterRef topics
+  Note over Auditor: Assert: Unique voterRef count == 142 (Zero Duplicates)
+```
+
+---
+
+## 3. Comparison of Verification Approaches
+
+| Verification Level | Target Persona | Required Tool | Data Examined | Verification Guarantee |
+| :--- | :--- | :--- | :--- | :--- |
+| **Tier 1: Voter Receipt** | Regular Employee | Web Browser / Block Explorer | Personal `txHash` & block details | "My ballot was mined on-chain within the valid window." |
+| **Tier 2: Mathematical Tally** | Internal & External Auditor | `cast` CLI / curl / Python | Contract state getters | "The candidate results sum exactly to totalVotes." |
+| **Tier 3: Turnout & Sybil** | Regulatory Body / Labor Union | JSON-RPC `eth_getLogs` | Blockchain event topics vs database turnout | "No duplicate ballots were cast and turnout is accurate." |
+| **Official Compliance Report** | Executive Board / Regulators | 1-Click PDF / JSON Export | Signed cryptographic manifest | "Formal, tamper-evident audit certification." |
+

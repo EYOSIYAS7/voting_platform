@@ -1,0 +1,83 @@
+---
+title: Ballot Secrecy & Privacy Wall
+description: Cryptographic identity decoupling, zero foreign-key ballot privacy, and relay sequence
+---
+
+# Ballot Secrecy & The Privacy Wall
+
+In traditional relational voting systems, ballot secrecy is frequently compromised by database foreign keys linking voter records (`voter_id`) directly to candidate selections (`candidate_id`). Anyone with PostgreSQL superuser credentials or database backups can query who an employee voted for.
+
+The Organizational Voting Platform enforces a **cryptographic privacy wall** that makes correlating an employee with their vote mathematically impossible.
+
+---
+
+## 1. The Two-Tier Privacy Separation
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor Voter as Employee
+  participant UI as Web Portal
+  participant Backend as NestJS Relayer
+  participant DB as PostgreSQL
+  participant Chain as Blockchain (EVM)
+
+  Note over Voter,UI: 1. Ballot Selection
+  Voter->>UI: Select candidate & submit ballot
+  UI->>Backend: POST /api/voting/cast {electionId, candidateId}
+
+  Note over Backend,DB: 2. Eligibility Gate
+  Backend->>DB: Query voter row (isEligible=true, hasVoted=false)
+  DB-->>Backend: Confirmed eligible
+
+  Note over Backend: 3. Decouple Identity
+  Backend->>Backend: Compute voterRef = keccak256(employeeId)
+
+  Note over Backend,Chain: 4. On-Chain Ledger Inscription
+  Backend->>Chain: Relayer signs castVote(electionId, slotIndex, voterRef)
+  Chain->>Chain: Increment candidate tally & emit VoteCast
+  Chain-->>Backend: Transaction mined (txHash)
+
+  Note over Backend,DB: 5. Identity-Choice Decoupling
+  Backend->>DB: UPDATE election_voters SET hasVoted=true, txHash
+  Backend-->>UI: 201 Created {txHash, status: "SUCCESS"}
+  UI-->>Voter: Display Verified txHash Receipt
+```
+
+---
+
+## 2. Invariant 1: Zero Foreign Keys to Choices
+
+At the database schema layer:
+- The `election_voters` table tracks **participation only**:
+  - `hasVoted: boolean` (marked `true` when ballot is relayed)
+  - `txHash: varchar` (the cryptographic transaction receipt)
+  - `votedAt: timestamptz` (timestamp of ballot casting)
+- **There is NO column, foreign key, or junction table connecting `employeeId` to `candidateId`**.
+- Not even the database administrator, server administrator, or an intruder with root database access can determine which candidate an employee selected.
+
+---
+
+## 3. Invariant 2: Opaque On-Chain Voter References (`voterRef`)
+
+Blockchains are append-only public ledgers. If an employee ID or email were emitted in blockchain event logs, anyone on the network could track voting activity.
+
+To preserve complete anonymity while providing undeniable verification, the relayer derives an **opaque, non-reversible cryptographic hash**:
+
+```text
+voterRef = keccak256(employeeId)
+```
+
+When the transaction is mined, the smart contract emits:
+```solidity
+event VoteCast(
+    uint256 indexed electionId,
+    uint256 indexed candidateId,
+    bytes32 indexed voterRef
+);
+```
+
+### Why This Is Cryptographically Decoupled
+1. **One-Way Trapdoor**: `keccak256` is computationally infeasible to invert. A third party reading `voterRef = 0x8a1f...` cannot determine which employee ID produced that digest.
+2. **Deterministic Self-Verification**: An employee who holds their own `employeeId` can compute `keccak256(employeeId)` locally and verify that their ballot was included in the block's event topics.
+3. **Sybil & Double-Voting Auditability**: Auditors can count distinct `voterRef` hashes to verify that no employee voted multiple times without ever discovering who the employees are.

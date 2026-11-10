@@ -11,8 +11,12 @@ import {
   LogIn,
   LogOut,
   ExternalLink,
+  User,
+  BookOpen,
 } from 'lucide-react';
 import styles from './Navbar.module.css';
+
+const DOCS_URL = process.env.NEXT_PUBLIC_DOCS_URL || 'http://localhost:3002';
 
 export function Navbar() {
   const pathname = usePathname();
@@ -43,11 +47,6 @@ export function Navbar() {
     exact ? pathname === href : pathname.startsWith(href);
 
   const closeMenu = () => setMenuOpen(false);
-
-  // Compute initials
-  const initials = employee
-    ? `${employee.firstName?.[0] || ''}${employee.lastName?.[0] || ''}`.toUpperCase()
-    : 'IN';
 
   const userRoleLabel = user?.roles?.[0]
     ? user.roles[0].replace('_', ' ')
@@ -86,7 +85,9 @@ export function Navbar() {
           {/* User profile widget if authenticated */}
           {isAuthenticated && employee ? (
             <div className={styles.userProfile}>
-              <div className={styles.userAvatar}>{initials}</div>
+              <div className={styles.userAvatar}>
+                <User size={18} />
+              </div>
               <div className={styles.userInfo}>
                 <span className={styles.userName}>
                   {employee.firstName} {employee.lastName}
@@ -115,6 +116,17 @@ export function Navbar() {
                 <span>{label}</span>
               </Link>
             ))}
+            <a
+              href={DOCS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.link}
+              onClick={closeMenu}
+              title="Interactive Platform Documentation & Swagger"
+            >
+              <span>Documentation</span>
+              <ExternalLink size={13} style={{ opacity: 0.6 }} />
+            </a>
           </nav>
 
           <div className={styles.sidebarFooter}>
@@ -193,6 +205,17 @@ export function Navbar() {
           </div>
 
           <div className={styles.topbarActions}>
+            <a
+              href={DOCS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.docsBtn}
+              title="Interactive Platform Documentation (Port 3002)"
+            >
+              <BookOpen size={14} />
+              <span>Docs</span>
+            </a>
+
             {/* Sign in button if unauthenticated */}
             {!isAuthenticated ? (
               <button

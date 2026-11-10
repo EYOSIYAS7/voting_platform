@@ -6,21 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useAuthStore } from '@/lib/store/useAuthStore';
 import { electionsApi } from '@/lib/api/elections';
 import { Election, ElectionStatus, SystemRole } from '@/lib/types/api';
-import {
-  Vote,
-  Plus,
-  Search,
-  ShieldCheck,
-  ShieldAlert,
-  Calendar,
-  CheckCircle2,
-  Clock,
-  ArrowRight,
-  Layers,
-  Sparkles,
-  Loader2,
-  FileQuestion,
-} from 'lucide-react';
+import { Search } from 'lucide-react';
 import styles from './my-elections.module.css';
 
 const STATUS_CONFIG: Record<
@@ -30,32 +16,32 @@ const STATUS_CONFIG: Record<
   [ElectionStatus.DRAFT]: {
     label: 'Draft',
     class: 'status-pending',
-    dotColor: '#B5651D',
+    dotColor: 'var(--color-warning)',
   },
   [ElectionStatus.REGISTRATION]: {
     label: 'Registration Open',
     class: 'status-registration',
-    dotColor: '#6B4A78',
+    dotColor: 'var(--status-registration)',
   },
   [ElectionStatus.UPCOMING]: {
     label: 'Upcoming / Review',
     class: 'status-upcoming',
-    dotColor: '#2D57A8',
+    dotColor: 'var(--primary)',
   },
   [ElectionStatus.ACTIVE]: {
     label: 'Active Voting',
     class: 'status-active',
-    dotColor: '#137A4D',
+    dotColor: 'var(--color-success)',
   },
   [ElectionStatus.ENDED]: {
     label: 'Concluded',
     class: 'status-ended',
-    dotColor: '#667A9E',
+    dotColor: 'var(--silver)',
   },
   [ElectionStatus.CANCELLED]: {
     label: 'Cancelled',
     class: 'status-ended',
-    dotColor: '#D92828',
+    dotColor: 'var(--danger)',
   },
 };
 
@@ -158,8 +144,8 @@ export default function MyElectionsPage() {
     return (
       <div className={styles.container}>
         <div className={styles.loadingState}>
-          <Loader2 className={styles.spinner} size={36} />
-          <span>Loading your managed elections...</span>
+          <div className="spinner" />
+          <span>Loading managed elections...</span>
         </div>
       </div>
     );
@@ -172,57 +158,37 @@ export default function MyElectionsPage() {
         <div className={styles.titleArea}>
           <h1 className={styles.title}>Managed Elections</h1>
           <p className={styles.subtitle}>
-            Workspace for election creators to configure ballots, review nominations, compute voter eligibility rolls, and publish to Hyperledger Besu.
+            Workspace for election administrators to configure institutional ballots, review nominations,
+            compute voter rolls, and publish to Hyperledger Besu.
           </p>
         </div>
         <Link href="/create-election" className={styles.createBtn}>
-          <Plus size={16} strokeWidth={2.5} />
-          <span>Create Election</span>
+          Create Election
         </Link>
       </header>
 
-      {/* Stats Cards */}
+      {/* Stats Cards - Clean metrics without icon clutter */}
       <div className={styles.statsGrid}>
         <div className={styles.statCard}>
-          <div className={styles.statIconWrap}>
-            <Vote size={22} />
-          </div>
-          <div className={styles.statContent}>
-            <span className={styles.statValue}>{counts.ALL}</span>
-            <span className={styles.statLabel}>Total Created</span>
-          </div>
+          <span className={styles.statLabel}>Total Created</span>
+          <span className={styles.statValue}>{counts.ALL}</span>
         </div>
 
         <div className={styles.statCard}>
-          <div className={`${styles.statIconWrap} ${styles.draft}`}>
-            <Clock size={22} />
-          </div>
-          <div className={styles.statContent}>
-            <span className={styles.statValue}>
-              {counts[ElectionStatus.DRAFT] + counts[ElectionStatus.REGISTRATION]}
-            </span>
-            <span className={styles.statLabel}>Draft & Nomination</span>
-          </div>
+          <span className={styles.statLabel}>Draft & Nomination</span>
+          <span className={styles.statValue}>
+            {counts[ElectionStatus.DRAFT] + counts[ElectionStatus.REGISTRATION]}
+          </span>
         </div>
 
         <div className={styles.statCard}>
-          <div className={`${styles.statIconWrap} ${styles.active}`}>
-            <Sparkles size={22} />
-          </div>
-          <div className={styles.statContent}>
-            <span className={styles.statValue}>{counts[ElectionStatus.ACTIVE]}</span>
-            <span className={styles.statLabel}>Active Voting</span>
-          </div>
+          <span className={styles.statLabel}>Active Voting</span>
+          <span className={styles.statValue}>{counts[ElectionStatus.ACTIVE]}</span>
         </div>
 
         <div className={styles.statCard}>
-          <div className={`${styles.statIconWrap} ${styles.chain}`}>
-            <ShieldCheck size={22} />
-          </div>
-          <div className={styles.statContent}>
-            <span className={styles.statValue}>{counts.onChain}</span>
-            <span className={styles.statLabel}>On-Chain Published</span>
-          </div>
+          <span className={styles.statLabel}>On-Chain Published</span>
+          <span className={styles.statValue}>{counts.onChain}</span>
         </div>
       </div>
 
@@ -290,7 +256,7 @@ export default function MyElectionsPage() {
         </div>
 
         <div className={styles.searchWrap}>
-          <Search size={16} className={styles.searchIcon} />
+          <Search size={15} className={styles.searchIcon} />
           <input
             type="text"
             className={styles.searchInput}
@@ -305,9 +271,6 @@ export default function MyElectionsPage() {
       <div className={styles.tablePanel}>
         {filteredElections.length === 0 ? (
           <div className={styles.emptyState}>
-            <div className={styles.emptyIcon}>
-              <FileQuestion size={28} />
-            </div>
             <h3 className={styles.emptyTitle}>No managed elections found</h3>
             <p className={styles.emptyDesc}>
               {searchQuery
@@ -317,9 +280,8 @@ export default function MyElectionsPage() {
                 : 'You have not authored any elections yet. Start by creating your first organizational ballot.'}
             </p>
             {activeFilter === 'ALL' && !searchQuery && (
-              <Link href="/create-election" className={styles.createBtn}>
-                <Plus size={16} strokeWidth={2.5} />
-                <span>Create First Election</span>
+              <Link href="/create-election" className={styles.createBtn} style={{ marginTop: '0.75rem' }}>
+                Create First Election
               </Link>
             )}
           </div>
@@ -384,23 +346,21 @@ export default function MyElectionsPage() {
                         </span>
                       </td>
 
-                      {/* Blockchain Ledger */}
+                      {/* Blockchain Ledger - Clean typography badge */}
                       <td>
                         {election.onChainElectionId ? (
                           <span
                             className={`${styles.chainBadge} ${styles.chainBadgePublished}`}
                             title={`On-Chain Election ID: ${election.onChainElectionId}`}
                           >
-                            <ShieldCheck size={14} />
-                            <span>Besu #{election.onChainElectionId}</span>
+                            Besu #{election.onChainElectionId}
                           </span>
                         ) : (
                           <span
                             className={`${styles.chainBadge} ${styles.chainBadgePending}`}
                             title="Not published to blockchain yet"
                           >
-                            <ShieldAlert size={14} />
-                            <span>Not Deployed</span>
+                            Draft
                           </span>
                         )}
                       </td>
@@ -414,28 +374,25 @@ export default function MyElectionsPage() {
                           </span>
                           {election.registrationDeadline && (
                             <span className={styles.dateSub}>
-                              Nomination cutoff:{' '}
-                              {formatDate(election.registrationDeadline)}
+                              Cutoff: {formatDate(election.registrationDeadline)}
                             </span>
                           )}
                         </div>
                       </td>
 
-                      {/* Voter Roll */}
+                      {/* Voter Roll - Clean status badge */}
                       <td>
                         {election.votersComputed ? (
                           <span
                             className={`${styles.voterStatus} ${styles.voterAudited}`}
                           >
-                            <CheckCircle2 size={14} />
-                            <span>Roll Audited</span>
+                            Audited
                           </span>
                         ) : (
                           <span
                             className={`${styles.voterStatus} ${styles.voterPending}`}
                           >
-                            <Clock size={14} />
-                            <span>Pending Compute</span>
+                            Pending
                           </span>
                         )}
                       </td>
@@ -446,8 +403,7 @@ export default function MyElectionsPage() {
                           href={`/my-elections/${election.id}`}
                           className={styles.manageBtn}
                         >
-                          <span>Manage Workspace</span>
-                          <ArrowRight size={14} />
+                          Manage
                         </Link>
                       </td>
                     </tr>
@@ -461,4 +417,3 @@ export default function MyElectionsPage() {
     </div>
   );
 }
-

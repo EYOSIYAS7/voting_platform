@@ -1,78 +1,57 @@
 ---
 title: System Overview
-description: High-level architecture, layer responsibilities, and off-chain vs. on-chain boundaries
+description: Hybrid Web2/Web3 enterprise architecture, layer topology, and data boundaries
 ---
 
-# System Overview
+# System Architecture & Topology
 
-The Organizational Voting Platform is designed as a hybrid enterprise architecture that combines the rich relational querying of PostgreSQL with the immutability and verifiable tallying of smart contracts.
-
----
-
-## Architecture Diagram
-
-```mermaid
-flowchart TD
-  subgraph Client["Client Tier (Next.js App Router)"]
-    VoterUI["Voter Portal"]
-    AdminUI["Election Admin Workspace"]
-    AuditUI["Consortium Audit View"]
-  end
-
-  subgraph Backend["Application Tier (NestJS API)"]
-    AuthModule["Auth & CASL RBAC"]
-    OrgModule["Org Hierarchy & Employees"]
-    ElectionModule["Lifecycle & Rule Engine"]
-    VotingService["Voting & Relayer Service"]
-    Scheduler["Background Lifecycle Cron"]
-  end
-
-  subgraph Storage["Data & Ledger Tier"]
-    PostgreSQL[("PostgreSQL Database\n- Employees & Units\n- Candidate Profiles\n- Eligibility Rules\n- Voter Records")]
-    Blockchain[("Blockchain (EVM)\n- VotingPlatform.sol\n- Encrypted/Index Ballots\n- Immutable Tally Counts\n- Candidate Registration")]
-  end
-
-  VoterUI -->|REST / JWT| AuthModule
-  VoterUI -->|Check Eligibility & Vote| VotingService
-  AdminUI -->|Manage Ballots & Rules| ElectionModule
-  AuditUI -->|Fetch Audit Proofs| VotingService
-
-  Backend -->|TypeORM / Relational Queries| PostgreSQL
-  VotingService -->|JSON-RPC / Relayer Wallet| Blockchain
-  Scheduler -->|Time Sync| ElectionModule
-```
+The **Organizational Voting Platform** pairs the frictionless usability and granular access controls of enterprise Web2 systems with the incorruptible mathematical integrity of EVM-compatible blockchains.
 
 ---
 
-## Layer Responsibilities
+## 1. High-Level Architecture Topology
 
-### 1. Client Tier (Next.js 16 + React 19)
-- **Role-Aware Workspaces**: Responsive portals for regular employees (Voters), Department Admins, and System Admins.
-- **Dynamic Time Smoothing**: Automatically computes time-based status transitions on the client so pages update instantly without waiting for poll intervals.
-- **Zustand State Store**: Manages reactive authentication, tokens, and active organization context.
+The platform pairs enterprise Web2 usability with EVM blockchain integrity across four decoupled operational tiers:
 
-### 2. Application Tier (NestJS)
-- **Modular Monolith**: Divided into domain modules (`auth`, `organizations`, `employees`, `election`, `candidate`, `voting`).
-- **Eligibility Engine**: Dynamic rules evaluation based on organizational unit ancestry, allowed job position IDs, and minimum tenure months.
-- **Relayer Wallet Management**: Signs and submits transactions on behalf of voters so end-users never have to manage private keys or gas fees.
-- **Mutex Concurrency Locking**: In-memory locks serialize relayer transactions to prevent nonce collisions during high-traffic voting or simultaneous candidate deployments.
-
-### 3. Data & Ledger Tier
-- **PostgreSQL**: Stores off-chain rich media, candidate bios, slogans, statements, and administrative audit logs.
-- **Smart Contract (`VotingPlatform.sol`)**: Serves as the ultimate source of truth for vote counts and ballot receipts. Once an election ends, the cryptographic tally cannot be modified by any database administrator or server operator.
+<ArchitectureTopology />
 
 ---
 
-## Off-Chain vs. On-Chain Data Boundaries
+## 2. Layer Responsibilities & Trust Boundaries
 
-| Data Attribute | Location | Purpose |
-| :--- | :--- | :--- |
-| Employee Name, Email, Position | PostgreSQL | Organizational privacy; not exposed on public chains |
-| Candidate Bio, Photo, Slogan | PostgreSQL | Off-chain presentation data |
-| Eligibility Rules & Logic | PostgreSQL | Complex organizational evaluation engine |
-| Voter Participation Flag (`hasVoted`) | PostgreSQL | Immediate fast-path duplicate prevention |
-| Election Initialization & End Timestamps | Smart Contract | Cryptographic enforcement of voting window |
-| Candidate Ballot Slot Index | Smart Contract | Immutable candidate index on the blockchain |
-| Raw Ballot Cast & Tally Count | Smart Contract | Unalterable, public/consortium verifiable tally |
-| Transaction Hash & Receipt | Both | Linked for voter self-verification and proof of vote |
+The system is organized into three distinct tiers with strictly enforced architectural trust boundaries:
 
+### Tier 1: Client Workspace (Next.js 16 + React 19)
+- **Zero-Crypto UX**: Employees authenticate via standard corporate credentials (email/password). The user interface **never** requests MetaMask, Web3 wallet extensions, or personal gas tokens.
+- **Role-Aware Portals**: Dedicated workspaces for regular Voters, Election Administrators, and Consortium Auditors.
+- **Dynamic Time Normalization**: Client-side smoothing (`getEffectiveStatus`) evaluates election timestamps in real time, rendering expired ballots as "Closed" immediately on client time without waiting for server polling ticks.
+
+### Tier 2: Application Tier (NestJS 10 + CASL RBAC)
+- **Modular Enterprise Backend**: Structured into domain modules (`auth`, `organizations`, `employees`, `election`, `candidate`, `voting`).
+- **Eligibility Engine**: Dynamic rules evaluation based on unit hierarchy (department + descendants), allowed positions, and minimum tenure months.
+- **Server Relayer Engine**: Manages the server relayer wallet (`SERVER_WALLET_PRIVATE_KEY`), signing and broadcasting all on-chain transactions (`createElection`, `addCandidate`, `castVote`).
+- **Nonce Mutex Serialization**: Protects concurrent transactions with in-memory mutex locking (`startElectionLocks`), preventing EVM nonce collisions under heavy concurrent load.
+- **Dual Lifecycle Synchronization**: Background cron scheduler running every 10 seconds to auto-transition time-based states alongside synchronous read synchronization.
+
+### Tier 3: Persistence & Ledger Tier (Hybrid Trust Boundary)
+- **Off-Chain Relational Storage (PostgreSQL 16)**: Holds enterprise data subject to data protection regulations (GDPR). Stores employee profiles, organizational trees, candidate bios/photos, and local participation flags.
+- **On-Chain Immutable Ledger (EVM Smart Contract)**: Deployed to **Hyperledger Besu** (private consortium) or **Ethereum Sepolia** (public testnet). Enforces immutable voting time windows, candidate ballot slots, tamper-proof tally counts, and anonymous event logs.
+
+---
+
+## 3. On-Chain vs. Off-Chain Data Separation Matrix
+
+To ensure compliance with global data privacy mandates (such as GDPR Article 17 "Right to be Forgotten"), **Personally Identifiable Information (PII) is strictly prohibited from entering the blockchain**:
+
+| Data Entity | Stored On-Chain (`VotingPlatform.sol`) | Stored Off-Chain (PostgreSQL) | Architectural & Compliance Rationale |
+| :--- | :---: | :---: | :--- |
+| **Employee Name & Email** | No | Yes | PII must remain strictly off immutable public or consortium ledgers. |
+| **Password Hashes & Sessions** | No | Yes | Corporate authentication and credential salts belong in relational storage. |
+| **Organizational Hierarchy** | No | Yes | Department trees and job titles change frequently and belong in relational tables. |
+| **Candidate Bio & Photo** | No | Yes | High-bandwidth media assets are served via web CDNs, not expensive block storage. |
+| **Election Time Windows** | Yes (`votingStart`, `votingEnd`) | Yes (`startDate`, `endDate`) | Smart contract autonomously enforces voting open and close boundaries. |
+| **Candidate Ballot Slots** | Yes (Slot Index & Candidate Name) | Yes (Candidate ID & Employee ID) | Maps off-chain profiles to immutable on-chain ballot slots. |
+| **Candidate Vote Counts** | Yes (`voteCount` per candidate) | No (Read from Chain) | The blockchain is the single source of truth for vote tallies. |
+| **Voter Participation Flag** | No (Relayer trusts backend) | Yes (`hasVoted: true`) | Fast relational validation prevents server spam; contract trusts relayer. |
+| **Voter Audit Reference** | Yes (`bytes32 voterRef` in event) | No | `keccak256(employeeId)` provides an opaque, non-reversible audit trail on-chain. |
+| **Transaction Hash Receipt** | Yes (Mined on Blockchain) | Yes (Saved in `election_voters`) | Cross-links the voter's participation proof for verification. |

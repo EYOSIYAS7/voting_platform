@@ -1,0 +1,44 @@
+---
+title: EVM Security Model
+description: Non-repudiation, access control, and mathematical guarantees in Solidity
+---
+
+# EVM Security Model
+
+The [`VotingPlatform.sol`](file:///d:/Projects/Voting_platform/contracts/contracts/VotingPlatform.sol) smart contract enforces mathematical non-repudiation and access controls directly at the bytecode execution level.
+
+---
+
+## 1. Mathematical Non-Repudiation (Time Boundaries)
+
+In centralized databases, a rogue administrator can insert votes after an election has officially closed. On-chain, the EVM execution environment acts as an uncompromisable mathematical barrier:
+
+```solidity
+require(block.timestamp >= election.votingStart, "VotingPlatform: voting not started");
+require(block.timestamp <= election.votingEnd,   "VotingPlatform: voting ended");
+```
+
+- If a transaction is submitted even **one millisecond after `votingEnd` has passed**, the EVM execution reverts automatically.
+- No administrator, miner, or server key can force the contract to accept a ballot outside the registered block timestamp window.
+- The closing timestamp is permanently sealed when the election is published and cannot be modified.
+
+---
+
+## 2. Access Control & Relayer Authorization
+
+The smart contract uses an explicit, two-path administrative hierarchy:
+- **Privileged Write Path (Authorized Relayer Only)**: State-mutating functions (`createElection`, `addCandidate`, `castVote`) enforce caller validation. Only authorized server relayer wallets holding the `admin` role can execute these calls; unauthorized attempts revert immediately with `"VotingPlatform: caller is not an admin"`.
+- **Public Read Path (Zero-Trust Auditing)**: All getter functions (`getElection`, `getCandidate`) and event topics (`VoteCast`) are completely public and callable by any voter, auditor, or external system via standard JSON-RPC.
+
+---
+
+## 3. Atomic Tally Increment (Zero Variance Guarantee)
+
+In `castVote`:
+```solidity
+electionCandidates[electionId][candidateId].voteCount++;
+election.totalVotes++;
+```
+Both the specific candidate count and the election's total vote counter are incremented within the **exact same EVM execution frame**:
+- If either write fails (e.g. out of gas), the entire transaction rolls back.
+- This guarantees that `∑ candidateVoteCount == totalVotes`. There can never be an orphaned vote or tally variance on-chain.

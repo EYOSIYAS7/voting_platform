@@ -312,8 +312,7 @@ export default function OrganizationPage() {
           className={`${styles.tabBtn} ${activeTab === 'units' ? styles.tabActive : ''}`}
           onClick={() => setActiveTab('units')}
         >
-          <FolderTree size={16} />
-          <span>Unit Hierarchy</span>
+          Unit Hierarchy
         </button>
 
         <button
@@ -321,8 +320,7 @@ export default function OrganizationPage() {
           className={`${styles.tabBtn} ${activeTab === 'organizations' ? styles.tabActive : ''}`}
           onClick={() => setActiveTab('organizations')}
         >
-          <Building2 size={16} />
-          <span>Organizations ({organizations.length})</span>
+          Organizations ({organizations.length})
         </button>
 
         <button
@@ -330,8 +328,7 @@ export default function OrganizationPage() {
           className={`${styles.tabBtn} ${activeTab === 'positions' ? styles.tabActive : ''}`}
           onClick={() => setActiveTab('positions')}
         >
-          <Award size={16} />
-          <span>Positions & Levels ({positions.length})</span>
+          Positions & Levels ({positions.length})
         </button>
       </nav>
 

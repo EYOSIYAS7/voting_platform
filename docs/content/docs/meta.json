@@ -2,11 +2,11 @@
   "title": "Documentation",
   "pages": [
     "index",
-    "getting-started",
     "architecture",
+    "getting-started",
+    "verification",
     "smart-contracts",
     "guides",
     "api"
   ]
 }
-

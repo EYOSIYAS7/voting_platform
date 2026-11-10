@@ -1,9 +1,4 @@
 {
-  "title": "Smart Contracts & Blockchain",
-  "icon": "ShieldCheck",
-  "pages": [
-    "overview",
-    "voting-contract"
-  ]
+  "title": "Smart Contracts & Security",
+  "pages": ["overview", "voting-contract", "security-model"]
 }
-

@@ -47,6 +47,7 @@ import {
   AlertCircle,
   Building2,
   Search,
+  User,
 } from 'lucide-react';
 import styles from './manage-election.module.css';
 
@@ -105,6 +106,7 @@ export default function ManageElectionPage() {
   const [candidateFilter, setCandidateFilter] = useState<'ALL' | CandidateStatus>('ALL');
   const [isLoading, setIsLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const [actionCandidateId, setActionCandidateId] = useState<string | null>(null);
   const [feedbackMessage, setFeedbackMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Modals
@@ -307,6 +309,7 @@ export default function ManageElectionPage() {
   const handleReviewCandidate = async (candidateId: string, status: CandidateStatus.APPROVED | CandidateStatus.REJECTED, reason?: string) => {
     if (!election) return;
     try {
+      setActionCandidateId(candidateId);
       setActionLoading(true);
       await electionsApi.reviewCandidate(election.id, candidateId, {
         status,
@@ -324,6 +327,7 @@ export default function ManageElectionPage() {
       setFeedbackMessage({ type: 'error', text: msg });
     } finally {
       setActionLoading(false);
+      setActionCandidateId(null);
     }
   };
 
@@ -331,6 +335,7 @@ export default function ManageElectionPage() {
   const handlePublishCandidateOnChain = async (candidateId: string) => {
     if (!election) return;
     try {
+      setActionCandidateId(candidateId);
       setActionLoading(true);
       const res = await electionsApi.publishCandidateOnChain(election.id, candidateId);
       setFeedbackMessage({
@@ -343,6 +348,7 @@ export default function ManageElectionPage() {
       setFeedbackMessage({ type: 'error', text: msg });
     } finally {
       setActionLoading(false);
+      setActionCandidateId(null);
     }
   };
 
@@ -601,13 +607,11 @@ export default function ManageElectionPage() {
               </span>
               {election.onChainElectionId ? (
                 <span className={`${styles.badge} ${styles.badgeChainPublished}`}>
-                  <ShieldCheck size={13} />
-                  <span>Besu #{election.onChainElectionId}</span>
+                  Besu #{election.onChainElectionId}
                 </span>
               ) : (
                 <span className={`${styles.badge} ${styles.badgeChainPending}`}>
-                  <ShieldAlert size={13} />
-                  <span>Not Deployed to Besu</span>
+                  Not Deployed to Besu
                 </span>
               )}
             </div>
@@ -623,7 +627,6 @@ export default function ManageElectionPage() {
                 disabled={actionLoading}
               >
                 <span>{nextTransition.actionLabel}</span>
-                <ChevronRight size={16} />
               </button>
             )}
 
@@ -634,8 +637,7 @@ export default function ManageElectionPage() {
                 onClick={() => setShowCancelModal(true)}
                 disabled={actionLoading}
               >
-                <X size={14} />
-                <span>Cancel</span>
+                Cancel
               </button>
             )}
           </div>
@@ -658,7 +660,7 @@ export default function ManageElectionPage() {
                       : ''
                   }`}
                 >
-                  {isCompleted ? <CheckCircle2 size={14} /> : step.number}
+                  {isCompleted ? '✓' : step.number}
                 </div>
                 <span
                   className={`${styles.stepLabel} ${
@@ -686,7 +688,6 @@ export default function ManageElectionPage() {
           }`}
           onClick={() => setActiveTab('overview')}
         >
-          <Layers size={16} />
           <span>Overview & Blockchain</span>
         </button>
 
@@ -697,7 +698,6 @@ export default function ManageElectionPage() {
           }`}
           onClick={() => setActiveTab('candidates')}
         >
-          <Users size={16} />
           <span>Candidates</span>
           <span
             className={`${styles.tabBadge} ${
@@ -715,7 +715,6 @@ export default function ManageElectionPage() {
           }`}
           onClick={() => setActiveTab('rules')}
         >
-          <UserCheck size={16} />
           <span>Voter Roll & Eligibility</span>
           <span
             className={`${styles.tabBadge} ${
@@ -735,7 +734,6 @@ export default function ManageElectionPage() {
             }`}
             onClick={() => setActiveTab('results')}
           >
-            <Vote size={16} />
             <span>Live Results & Audit</span>
           </button>
         )}
@@ -749,8 +747,7 @@ export default function ManageElectionPage() {
             <div className={styles.sectionHeader}>
               <div>
                 <h2 className={styles.sectionTitle}>
-                  <Shield size={18} />
-                  <span>Hyperledger Besu On-Chain Ledger</span>
+                  Hyperledger Besu On-Chain Ledger
                 </h2>
                 <p className={styles.sectionSubtitle}>
                   Cryptographic smart contract deployment on the INSA consortium network.
@@ -761,9 +758,6 @@ export default function ManageElectionPage() {
             {election.onChainElectionId ? (
               <div className={`${styles.chainBanner} ${styles.chainBannerPublished}`}>
                 <div className={styles.chainInfo}>
-                  <div className={`${styles.chainIconWrap} ${styles.chainIconPublished}`}>
-                    <ShieldCheck size={24} />
-                  </div>
                   <div>
                     <h3 className={styles.chainTitle}>
                       Synchronized on Blockchain (Election #{election.onChainElectionId})
@@ -777,9 +771,6 @@ export default function ManageElectionPage() {
             ) : (
               <div className={`${styles.chainBanner} ${styles.chainBannerPending}`}>
                 <div className={styles.chainInfo}>
-                  <div className={`${styles.chainIconWrap} ${styles.chainIconPending}`}>
-                    <AlertTriangle size={24} />
-                  </div>
                   <div>
                     <h3 className={styles.chainTitle}>
                       {election.status === ElectionStatus.ACTIVE
@@ -800,8 +791,7 @@ export default function ManageElectionPage() {
                     onClick={() => setShowPublishModal(true)}
                     disabled={actionLoading}
                   >
-                    <ShieldCheck size={16} />
-                    <span>Publish to Blockchain Now</span>
+                    Publish to Blockchain Now
                   </button>
                 )}
               </div>
@@ -813,8 +803,7 @@ export default function ManageElectionPage() {
             <div className={styles.sectionHeader}>
               <div>
                 <h2 className={styles.sectionTitle}>
-                  <Calendar size={18} />
-                  <span>Election Schedule & Specifications</span>
+                  Election Schedule & Specifications
                 </h2>
                 <p className={styles.sectionSubtitle}>
                   Configured timeline parameters and candidate limits.
@@ -860,14 +849,12 @@ export default function ManageElectionPage() {
                 <span className={styles.specLabel}>Voter Roll Status</span>
                 <span className={styles.specValue}>
                   {election.votersComputed ? (
-                    <span style={{ color: 'var(--color-success)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <CheckCircle2 size={15} />
-                      <span>{voterTotal} Eligible Voters</span>
+                    <span style={{ color: 'var(--color-success)', fontWeight: 500 }}>
+                      {voterTotal} Eligible Voters
                     </span>
                   ) : (
-                    <span style={{ color: 'var(--color-warning)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <Clock size={15} />
-                      <span>Pending Computation</span>
+                    <span style={{ color: 'var(--color-warning)', fontWeight: 500 }}>
+                      Pending Computation
                     </span>
                   )}
                 </span>
@@ -889,8 +876,7 @@ export default function ManageElectionPage() {
             <div className={styles.sectionHeader}>
               <div>
                 <h2 className={styles.sectionTitle}>
-                  <Users size={18} />
-                  <span>Candidate Nominations</span>
+                  Candidate Nominations
                 </h2>
                 <p className={styles.sectionSubtitle}>
                   Review candidate nominations, approve or reject applications, and deploy approved nominees to the blockchain.
@@ -903,8 +889,7 @@ export default function ManageElectionPage() {
                 onClick={() => setShowNominateModal(true)}
                 disabled={actionLoading || candidates.length >= election.maxCandidates}
               >
-                <Plus size={16} />
-                <span>Nominate Candidate</span>
+                Nominate Candidate
               </button>
             </div>
 
@@ -959,7 +944,6 @@ export default function ManageElectionPage() {
             {/* Candidate Grid */}
             {filteredCandidates.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '3rem 1.5rem', color: 'var(--color-text-3)' }}>
-                <Users size={32} style={{ margin: '0 auto 0.75rem', opacity: 0.5 }} />
                 <p style={{ margin: 0 }}>No candidates match the selected filter.</p>
               </div>
             ) : (
@@ -969,9 +953,6 @@ export default function ManageElectionPage() {
                   const fullName = emp
                     ? `${emp.firstName} ${emp.lastName}`
                     : 'Candidate';
-                  const initials = emp
-                    ? `${emp.firstName?.[0] || ''}${emp.lastName?.[0] || ''}`.toUpperCase()
-                    : 'CD';
                   const isPending = cand.status === CandidateStatus.PENDING;
                   const isApproved = cand.status === CandidateStatus.APPROVED;
                   const isRejected = cand.status === CandidateStatus.REJECTED;
@@ -981,7 +962,9 @@ export default function ManageElectionPage() {
                   return (
                     <div key={cand.id} className={styles.candidateCard}>
                       <div className={styles.candidateTop}>
-                        <div className={styles.candidateAvatar}>{initials}</div>
+                        <div className={styles.candidateAvatar}>
+                          <User size={18} />
+                        </div>
                         <div className={styles.candidateMeta}>
                           <h4 className={styles.candidateName}>{fullName}</h4>
                           <p className={styles.candidateRole}>
@@ -1021,19 +1004,16 @@ export default function ManageElectionPage() {
                       {/* On-Chain Slot Indicator */}
                       {hasOnChainSlot && (
                         <div className={styles.candidateChainSlot}>
-                          <ShieldCheck size={13} />
                           <span>On-Chain Slot #{cand.onChainCandidateIndex}</span>
                         </div>
                       )}
                       {isApproved && !hasOnChainSlot && !election.onChainElectionId && (
                         <div className={styles.candidateChainSlot} style={{ color: 'var(--color-accent)' }}>
-                          <Clock size={13} />
                           <span>Will deploy on live voting start</span>
                         </div>
                       )}
                       {isApproved && !hasOnChainSlot && !!election.onChainElectionId && (
                         <div className={styles.candidateChainSlot} style={{ color: '#d97706' }}>
-                          <AlertTriangle size={13} />
                           <span>Not yet deployed on-chain</span>
                         </div>
                       )}
@@ -1048,8 +1028,13 @@ export default function ManageElectionPage() {
                               onClick={() => handleReviewCandidate(cand.id, CandidateStatus.APPROVED)}
                               disabled={actionLoading}
                             >
-                              <UserCheck size={14} />
-                              <span>{election.onChainElectionId ? 'Approve & Publish to Chain' : 'Approve'}</span>
+                              <span>
+                                {actionCandidateId === cand.id
+                                  ? 'Approving…'
+                                  : election.onChainElectionId
+                                  ? 'Approve & Publish to Chain'
+                                  : 'Approve'}
+                              </span>
                             </button>
                             <button
                               type="button"
@@ -1057,7 +1042,6 @@ export default function ManageElectionPage() {
                               onClick={() => setRejectingCandidate(cand)}
                               disabled={actionLoading}
                             >
-                              <UserX size={14} />
                               <span>Reject</span>
                             </button>
                           </>
@@ -1070,8 +1054,7 @@ export default function ManageElectionPage() {
                             onClick={() => handlePublishCandidateOnChain(cand.id)}
                             disabled={actionLoading}
                           >
-                            <ShieldCheck size={14} />
-                            <span>Publish to Chain Now</span>
+                            <span>{actionCandidateId === cand.id ? 'Publishing…' : 'Publish to Chain Now'}</span>
                           </button>
                         )}
                       </div>
@@ -1133,18 +1116,12 @@ export default function ManageElectionPage() {
                       <div className={styles.ruleItemDetails}>
                         <h4 className={styles.ruleTitle}>
                           {rule.employeeId ? (
-                            <>
-                              <Users size={16} color="var(--color-accent)" />
-                              <span>Direct Employee Inclusion ({rule.employeeId})</span>
-                            </>
+                            <span>Direct Employee Inclusion ({rule.employeeId})</span>
                           ) : (
-                            <>
-                              <Building2 size={16} color="var(--color-accent)" />
-                              <span>
-                                Scope: {targetUnit ? targetUnit.name : 'All Units'}
-                                {rule.includeDescendants ? ' (Including Sub-Units)' : ' (This Unit Only)'}
-                              </span>
-                            </>
+                            <span>
+                              Scope: {targetUnit ? targetUnit.name : 'All Units'}
+                              {rule.includeDescendants ? ' (Including Sub-Units)' : ' (This Unit Only)'}
+                            </span>
                           )}
                         </h4>
                         <p className={styles.ruleSpecs}>
@@ -1177,7 +1154,7 @@ export default function ManageElectionPage() {
                           title="Remove Rule"
                           disabled={actionLoading}
                         >
-                          <Trash2 size={16} />
+                          Remove
                         </button>
                       )}
                     </div>
@@ -1192,8 +1169,7 @@ export default function ManageElectionPage() {
             <div className={styles.sectionHeader}>
               <div>
                 <h2 className={styles.sectionTitle}>
-                  <Users size={18} />
-                  <span>Audited Voter Roll</span>
+                  Audited Voter Roll
                 </h2>
                 <p className={styles.sectionSubtitle}>
                   Evaluate configured rules against the employee directory to generate the immutable electoral roll.
@@ -1206,7 +1182,6 @@ export default function ManageElectionPage() {
                 onClick={handleComputeRoll}
                 disabled={actionLoading}
               >
-                <RefreshCw size={15} className={actionLoading ? styles.spinner : ''} />
                 <span>Compute Voter Roll</span>
               </button>
             </div>
@@ -1219,14 +1194,12 @@ export default function ManageElectionPage() {
               </div>
               <div style={{ fontSize: '0.825rem', color: 'var(--color-text-2)' }}>
                 {election.votersComputed ? (
-                  <span style={{ color: 'var(--color-success)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <CheckCircle2 size={15} />
-                    <span>Roll Evaluated and Synchronized</span>
+                  <span style={{ color: 'var(--color-success)', fontWeight: 500 }}>
+                    Roll Evaluated and Synchronized
                   </span>
                 ) : (
-                  <span style={{ color: 'var(--color-warning)', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                    <AlertTriangle size={15} />
-                    <span>Rules have changed or roll has not been computed yet.</span>
+                  <span style={{ color: 'var(--color-warning)', fontWeight: 500 }}>
+                    Rules have changed or roll has not been computed yet.
                   </span>
                 )}
               </div>
@@ -1298,8 +1271,7 @@ export default function ManageElectionPage() {
             <div className={styles.sectionHeader}>
               <div>
                 <h2 className={styles.sectionTitle}>
-                  <Vote size={18} />
-                  <span>On-Chain Voting Ledger Tally</span>
+                  On-Chain Voting Ledger Tally
                 </h2>
                 <p className={styles.sectionSubtitle}>
                   Real-time ballot tallies recorded on Hyperledger Besu.
@@ -1312,8 +1284,7 @@ export default function ManageElectionPage() {
                 onClick={loadElectionData}
                 disabled={isLoading}
               >
-                <RefreshCw size={15} />
-                <span>Refresh Tallies</span>
+                Refresh Tallies
               </button>
             </div>
 

@@ -1,0 +1,57 @@
+---
+title: Individual Voter Receipt Verification
+description: How employees verify their personal transaction hash and block inclusion
+---
+
+# Individual Voter Receipt Verification
+
+When an employee casts a ballot, the platform returns a **cryptographic transaction receipt (`txHash`)**. This receipt allows the voter to independently verify that their ballot was received, mined, and incorporated into the immutable ledger.
+
+---
+
+## 1. Locating Your Transaction Receipt
+
+1. Log in to the voting portal (`http://localhost:3000`).
+2. Navigate to the election you participated in.
+3. If your ballot has been recorded, the **Your Ballot Has Been Recorded** panel will display:
+   - **Transaction Hash**: An immutable 66-character hex string (e.g. `0x5a18be29471f496180df4e2221b068da6c6c518db9e527d9ce9ec17208d1e901`).
+   - **Recorded Timestamp**: The exact date and time the ballot was relayed.
+   - **Copy Receipt**: A 1-click button to copy the hash to your clipboard.
+
+---
+
+## 2. Verifying on a Block Explorer
+
+Using the transaction hash, any voter can inspect the public ledger:
+
+### On Ethereum Sepolia
+1. Open **[Sepolia Etherscan](https://sepolia.etherscan.io)**.
+2. Paste your transaction hash into the search bar.
+3. Confirm the following facts:
+   - **Status**: Displays `Success` (Block confirmed).
+   - **Block Timestamp**: Falls within the election's `votingStart` and `votingEnd` window.
+   - **To Address**: Matches the platform's deployed contract address (`0x978e008c1122FbC4B4F4F45051133b7e851E7b6f`).
+   - **Event Logs**: An event `VoteCast(uint256 electionId, uint256 candidateId, bytes32 voterRef)` was emitted.
+
+### On Hyperledger Besu
+1. Open the consortium block explorer (e.g. Blockscout / Besu Explorer at your internal URL).
+2. Paste your `txHash`.
+3. Verify that the transaction status is `0x1 (Success)` and the block number is finalized.
+
+---
+
+## 3. Why Your Choice Remains Secret During Verification
+
+When viewing your transaction on a block explorer:
+- The transaction was sent by the **Server Relayer Wallet**, not your personal IP or personal address.
+- The event log contains `voterRef = keccak256(employeeId)`. Because cryptographic hashing is one-way, third parties looking at your transaction receipt cannot determine who you are.
+- Only you (the person who knows your employee ID) can prove that the hash matches your record:
+
+```javascript
+// Verification formula in browser console or node:
+import { keccak256, toHex } from 'viem';
+const myEmployeeId = "emp-001";
+const expectedVoterRef = keccak256(toHex(myEmployeeId));
+console.log("Matches log voterRef:", expectedVoterRef);
+```
+

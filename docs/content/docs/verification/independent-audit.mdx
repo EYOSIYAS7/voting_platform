@@ -1,0 +1,140 @@
+---
+title: Independent Auditor Guide
+description: Step-by-step CLI and JSON-RPC recipes for external compliance auditors
+---
+
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
+
+# Independent Auditor Guide
+
+Compliance auditors, labor union representatives, and board members can independently audit any election using standard Ethereum command-line tools without relying on the platform's web application or database.
+
+---
+
+## 1. Prerequisites for Auditors
+
+Auditors can use any standard JSON-RPC utility:
+- **Foundry `cast` CLI**: Recommended for fast terminal queries (`curl -L https://foundry.paradigm.xyz | bash`).
+- **cURL**: Native HTTP queries against the RPC endpoint.
+- **Node.js / Python**: Custom audit scripts using `viem`, `ethers.js`, or `web3.py`.
+
+---
+
+## 2. Recipe 1: Querying Election Totals & Timing
+
+Inspect the immutable election metadata on-chain:
+
+<Tabs items={['Hyperledger Besu (cast)', 'Ethereum Sepolia (cast)', 'cURL JSON-RPC']}>
+  <Tab value="Hyperledger Besu (cast)">
+    ```bash
+    cast call 0xf9fb4ED309385F3759b684B7B3A0d9769Eb7EC83 \
+      "getElection(uint256)(uint256,string,string,string,uint256,uint256,uint256,uint256,uint256,bool)" \
+      1 \
+      --rpc-url http://172.27.3.251/rpc
+    ```
+  </Tab>
+
+  <Tab value="Ethereum Sepolia (cast)">
+    ```bash
+    cast call 0x978e008c1122FbC4B4F4F45051133b7e851E7b6f \
+      "getElection(uint256)(uint256,string,string,string,uint256,uint256,uint256,uint256,uint256,bool)" \
+      1 \
+      --rpc-url https://ethereum-sepolia-rpc.publicnode.com
+    ```
+  </Tab>
+
+  <Tab value="cURL JSON-RPC">
+    ```bash
+    curl -X POST http://172.27.3.251/rpc \
+      -H "Content-Type: application/json" \
+      -d '{
+        "jsonrpc": "2.0",
+        "method": "eth_call",
+        "params": [{
+          "to": "0xf9fb4ED309385F3759b684B7B3A0d9769Eb7EC83",
+          "data": "0x379a296e0000000000000000000000000000000000000000000000000000000000000001"
+        }, "latest"],
+        "id": 1
+      }'
+    ```
+  </Tab>
+</Tabs>
+
+### Interpreting the Decoded Response
+- `uint256 id`: On-chain election index (e.g. `1`).
+- `string title`: Election title.
+- `uint256 votingStart`: Unix timestamp when voting opened.
+- `uint256 votingEnd`: Unix timestamp when voting concluded.
+- `uint256 totalVotes`: Total number of ballots successfully recorded on-chain.
+
+---
+
+## 3. Recipe 2: Mathematical Tally Reconciliation
+
+To verify that the individual candidate tallies match the reported total votes:
+1. Query each candidate slot index $0, 1, 2, \dots, N$:
+   ```bash
+   cast call 0xf9fb4ED309385F3759b684B7B3A0d9769Eb7EC83 \
+     "getCandidate(uint256,uint256)(uint256,string,string,string,uint256,bool)" \
+     1 0 \
+     --rpc-url http://172.27.3.251/rpc
+   ```
+2. Read `voteCount` for each candidate.
+3. Compute the sum: `∑ candidateVoteCount = totalVotes`.
+4. **Assert Zero Variance**: If `totalVotes - ∑ candidateVoteCount != 0`, the audit fails. In this smart contract, the EVM guarantees zero variance by atomic execution.
+
+---
+
+## 4. Recipe 3: Sybil & Double-Voting Audit via Event Logs
+
+To verify that no individual voted more than once, auditors extract all `VoteCast` events:
+
+```bash
+# Query all VoteCast event logs for election 1:
+curl -X POST http://172.27.3.251/rpc \
+  -H "Content-Type: application/json" \
+  -d '{
+    "jsonrpc": "2.0",
+    "method": "eth_getLogs",
+    "params": [{
+      "address": "0xf9fb4ED309385F3759b684B7B3A0d9769Eb7EC83",
+      "fromBlock": "0x0",
+      "toBlock": "latest",
+      "topics": [
+        "0x70bb45b0a3f9c636f8a846c4b281f6dbe637dbdc39d8929e79f649320e889410",
+        "0x0000000000000000000000000000000000000000000000000000000000000001"
+      ]
+    }],
+    "id": 1
+  }'
+```
+
+### Automated Verification Script (Node.js)
+```javascript
+import { createPublicClient, http, parseAbiItem } from 'viem';
+
+const client = createPublicClient({ transport: http('http://172.27.3.251/rpc') });
+
+async function auditElection(electionId) {
+  const logs = await client.getLogs({
+    address: '0xf9fb4ED309385F3759b684B7B3A0d9769Eb7EC83',
+    event: parseAbiItem('event VoteCast(uint256 indexed electionId, uint256 indexed candidateId, bytes32 indexed voterRef)'),
+    args: { electionId: BigInt(electionId) },
+    fromBlock: 0n,
+  });
+
+  const totalLogs = logs.length;
+  const uniqueHashes = new Set(logs.map(l => l.args.voterRef)).size;
+
+  console.log(`Total Ballots Cast  : ${totalLogs}`);
+  console.log(`Unique Voter Hashes : ${uniqueHashes}`);
+
+  if (totalLogs === uniqueHashes) {
+    console.log("AUDIT PASSED: Zero duplicate votes detected!");
+  } else {
+    console.error("AUDIT FAILED: Sybil or double-voting detected!");
+  }
+}
+
+auditElection(1);
+```

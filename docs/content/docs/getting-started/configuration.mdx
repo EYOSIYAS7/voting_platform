@@ -1,68 +1,99 @@
 ---
-title: Configuration & Environment
-description: Comprehensive reference for backend, frontend, and blockchain configuration
+title: Configuration & Environment Variables
+description: Comprehensive configuration reference, secret management, and EVM network tabs
 ---
+
+import { Tabs, Tab } from 'fumadocs-ui/components/tabs';
 
 # Configuration & Environment Variables
 
-This document provides a complete reference for all environment variables used by the Voting Platform.
+This document defines all runtime environment variables for the backend, frontend, and smart contract layers.
 
 ---
 
-## Backend (`backend/.env`)
+## 1. Backend Configuration (`backend/.env`)
 
-The backend is a NestJS application using TypeORM for relational data and Viem / Ethers for blockchain interactions.
+### Database (PostgreSQL)
+| Variable | Default Value | Description |
+| :--- | :--- | :--- |
+| `DB_HOST` | `localhost` | PostgreSQL container host address. |
+| `DB_PORT` | `5435` | Container host-mapped port (avoids default 5432 conflict). |
+| `DB_USERNAME` | `postgres` | Database user. |
+| `DB_PASSWORD` | `password` | Database password. |
+| `DB_DATABASE` | `voting_platform` | Database name. |
 
-### Database Settings
-
-| Variable | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `DB_HOST` | `string` | `localhost` | PostgreSQL host address |
-| `DB_PORT` | `number` | `5435` | PostgreSQL port (5435 mapped via Docker) |
-| `DB_USERNAME` | `string` | `postgres` | Database superuser or application username |
-| `DB_PASSWORD` | `string` | `password` | Database user password |
-| `DB_DATABASE` | `string` | `voting_platform` | Primary PostgreSQL database name |
-
-### Application & Security
-
-| Variable | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `PORT` | `number` | `3001` | HTTP port the NestJS server binds to |
-| `APP_ENV` | `string` | `development` | Environment mode (`development` or `production`) |
-| `CORS_ORIGIN` | `string` | `http://localhost:3000` | Allowed origin for frontend requests |
-| `JWT_SECRET` | `string` | — | Secret key used to sign access tokens (min 32 chars) |
-| `JWT_EXPIRES_IN` | `string` | `8h` | Lifetime of access tokens |
-| `JWT_REFRESH_SECRET` | `string` | — | Secret key used to sign refresh tokens |
-| `JWT_REFRESH_EXPIRES_IN` | `string` | `7d` | Lifetime of refresh tokens |
-
-### Blockchain & Relayer Wallet (Sepolia Testnet)
-
-| Variable | Type | Example / Default | Description |
-| :--- | :--- | :--- | :--- |
-| `SEPOLIA_RPC_URL` | `string` | `https://ethereum-sepolia-rpc.publicnode.com` | JSON-RPC endpoint for Sepolia testnet |
-| `CHAIN_ID` | `number` | `11155111` | Network Chain ID (11155111 for Sepolia) |
-| `CONTRACT_ADDRESS` | `string` | `0x978e008c1122FbC4B4F4F45051133b7e851E7b6f` | Deployed `VotingPlatform.sol` contract address |
-| `SERVER_WALLET_PRIVATE_KEY` | `string` | `0x...` | Relayer private key used to sign transactions |
-
-### Private Consortium (Hyperledger Besu Backup)
-
-When running against an internal private Hyperledger Besu network, configure:
-
-```ini
-BESU_RPC_URL=http://172.27.3.251/rpc
-CHAIN_ID=1337
-CONTRACT_ADDRESS=0xf9fb4ED309385F3759b684B7B3A0d9769Eb7EC83
-SERVER_WALLET_PRIVATE_KEY=0x96e6f11c9b8cdfed5e6bdc37c38cf08ddf681f86c61f7063581d89ca9a3ef4c8
-```
+### Application & JWT Authentication
+| Variable | Default Value | Description |
+| :--- | :--- | :--- |
+| `PORT` | `3001` | HTTP port for the NestJS API server. |
+| `APP_ENV` | `development` | Runtime environment (`development`, `production`, `test`). |
+| `CORS_ORIGIN` | `http://localhost:3000` | Allowed frontend origin for CORS policies. |
+| `JWT_SECRET` | *Random 64-char string* | Secret key used to sign user access tokens. |
+| `JWT_EXPIRES_IN` | `8h` | Lifetime of the access token. |
+| `JWT_REFRESH_SECRET` | *Random 64-char string* | Secret key for refresh tokens. |
+| `JWT_REFRESH_EXPIRES_IN`| `7d` | Lifetime of the refresh token. |
 
 ---
 
-## Frontend (`frontend/.env`)
+## 2. Blockchain & EVM Network Selection
 
-The frontend is a Next.js App Router application.
+The platform operates identically on both private enterprise consortium networks and public EVM testnets. Configure your active network by setting the corresponding variables in `backend/.env` and `frontend/.env`:
 
-| Variable | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `NEXT_PUBLIC_API_URL` | `string` | `http://localhost:3001/api` | Base URL of the backend REST API |
-| `NEXT_PUBLIC_EXPLORER_URL` | `string` | `https://sepolia.etherscan.io` | Blockchain explorer for ballot & tx verification |
+<Tabs items={['Hyperledger Besu (Private Consortium)', 'Ethereum Sepolia (Public Testnet)']}>
+  <Tab value="Hyperledger Besu (Private Consortium)">
+    ### Hyperledger Besu Active Configuration
+    Use this configuration for corporate, zero-gas, high-privacy internal elections.
 
+    #### `backend/.env`
+    ```bash
+    # ── Active Network: Hyperledger Besu ─────────────────────────────────────
+    BESU_RPC_URL=http://172.27.3.251/rpc
+    CHAIN_ID=1337
+    CONTRACT_ADDRESS=0xf9fb4ED309385F3759b684B7B3A0d9769Eb7EC83
+    SERVER_WALLET_PRIVATE_KEY=0x96e6f11c9b8cdfed5e6bdc37c38cf08ddf681f86c61f7063581d89ca9a3ef4c8
+    ```
+
+    #### `frontend/.env`
+    ```bash
+    NEXT_PUBLIC_API_URL=http://localhost:3001/api
+    NEXT_PUBLIC_CONTRACT_ADDRESS=0xf9fb4ED309385F3759b684B7B3A0d9769Eb7EC83
+    NEXT_PUBLIC_CHAIN_ID=1337
+    NEXT_PUBLIC_BESU_RPC_URL=http://172.27.3.251/rpc
+    NEXT_PUBLIC_CHAIN_NAME=Hyperledger Besu Private Consortium
+    ```
+  </Tab>
+
+  <Tab value="Ethereum Sepolia (Public Testnet)">
+    ### Ethereum Sepolia Active Configuration
+    Use this configuration for public stakeholder elections, external audits, and Etherscan verification.
+
+    #### `backend/.env`
+    ```bash
+    # ── Active Network: Ethereum Sepolia ─────────────────────────────────────
+    SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
+    CHAIN_ID=11155111
+    CONTRACT_ADDRESS=0x978e008c1122FbC4B4F4F45051133b7e851E7b6f
+    SERVER_WALLET_PRIVATE_KEY=0x0042b54970dea5bc30498101736d13ce4f91070f6820676a06c3dfe145128632
+    ```
+
+    #### `frontend/.env`
+    ```bash
+    NEXT_PUBLIC_API_URL=http://localhost:3001/api
+    NEXT_PUBLIC_CONTRACT_ADDRESS=0x978e008c1122FbC4B4F4F45051133b7e851E7b6f
+    NEXT_PUBLIC_CHAIN_ID=11155111
+    NEXT_PUBLIC_SEPOLIA_RPC_URL=https://ethereum-sepolia-rpc.publicnode.com
+    NEXT_PUBLIC_CHAIN_NAME=Ethereum Sepolia
+    ```
+  </Tab>
+</Tabs>
+
+---
+
+## 3. Server Relayer Key Management & Security
+
+> [!CAUTION]
+> The `SERVER_WALLET_PRIVATE_KEY` grants the backend authority to deploy elections and relay voter ballots.
+> 
+> - **Never commit private keys to version control**.
+> - In production environments (AWS, GCP, Azure), inject `SERVER_WALLET_PRIVATE_KEY` via a hardware security module (HSM) or secrets manager (AWS Secrets Manager, HashiCorp Vault).
+> - Ensure the relayer wallet address maintains sufficient native gas tokens (ETH on Sepolia, zero-gas or consortium native currency on Besu).

@@ -1,72 +1,73 @@
 ---
-title: Blockchain & Smart Contracts
-description: Hardhat workspace, network environments, and deployment management
+title: Smart Contracts Architecture
+description: Solidity workspace, Hardhat configuration, and EVM network deployment manifests
 ---
 
-# Blockchain & Smart Contracts
+# Smart Contracts Architecture
 
-The blockchain layer acts as the immutable ledger for elections, candidate ballot slots, and cryptographic vote tallies. The smart contracts are written in Solidity (`^0.8.24`) and managed using Hardhat.
-
----
-
-## 1. Supported Networks
-
-The platform is designed to run seamlessly on both private consortium networks and public testnets:
-
-| Network | Type | Chain ID | RPC Endpoint | Contract Address |
-| :--- | :--- | :--- | :--- | :--- |
-| **Ethereum Sepolia** *(Active)* | Public Testnet | `11155111` | `https://ethereum-sepolia-rpc.publicnode.com` | `0x978e008c1122FbC4B4F4F45051133b7e851E7b6f` |
-| **Hyperledger Besu** | Private Consortium | `1337` | `http://172.27.3.251/rpc` | `0xf9fb4ED309385F3759b684B7B3A0d9769Eb7EC83` |
+The smart contract layer provides the **immutable, append-only foundation** for election management, candidate registration, and vote tallying.
 
 ---
 
-## 2. Hardhat Workspace Structure
+## 1. Hardhat Workspace Structure
 
-All blockchain contracts, deployment scripts, and unit tests are located in `/contracts`:
+Smart contract development, compilation, and automated test execution are isolated inside the `contracts/` directory:
 
-```
+```text
 contracts/
 ├── contracts/
-│   └── VotingPlatform.sol        # Core multi-election voting contract
+│   └── VotingPlatform.sol        # Core smart contract
+├── deployments/
+│   ├── besu.json                 # Hyperledger Besu ABI & deployment manifest
+│   ├── besu_backup.json          # Standalone Besu backup manifest
+│   └── sepolia.json              # Ethereum Sepolia ABI & deployment manifest
 ├── scripts/
-│   └── deploy.js                 # Deployment script
+│   └── deploy.js                 # Network-agnostic deployment automation script
 ├── test/
-│   └── VotingPlatform.test.js    # Hardhat test suite
-├── hardhat.config.js             # Hardhat network & compiler configuration
-└── deployments/
-    └── besu_backup.json          # Deployment history & backups
+│   └── VotingPlatform.test.js    # Hardhat / viem test suite
+└── hardhat.config.js             # Hardhat network & compiler configuration
 ```
 
 ---
 
-## 3. Compilation & Unit Testing
+## 2. Compiler Configuration
 
-```bash
-cd contracts
+The smart contract is written in **Solidity `^0.8.24`** and compiled with the EVM optimizer enabled:
 
-# Install dependencies
-pnpm install
-
-# Compile Solidity smart contracts
-pnpm hardhat compile
-
-# Run the contract test suite
-pnpm hardhat test
+```javascript
+// hardhat.config.js
+module.exports = {
+  solidity: {
+    version: "0.8.24",
+    settings: {
+      optimizer: {
+        enabled: true,
+        runs: 200,
+      },
+    },
+  },
+  networks: {
+    besu: {
+      url: process.env.BESU_RPC_URL || "http://172.27.3.251/rpc",
+      chainId: 1337,
+      accounts: [process.env.SERVER_RELAY_PRIVATE_KEY],
+    },
+    sepolia: {
+      url: process.env.SEPOLIA_RPC_URL || "https://ethereum-sepolia-rpc.publicnode.com",
+      chainId: 11155111,
+      accounts: [process.env.SERVER_RELAY_PRIVATE_KEY],
+    },
+  },
+};
 ```
 
 ---
 
-## 4. Deploying to Networks
+## 3. Deployment Manifests
 
-### Deploy to Sepolia Testnet
-```bash
-npx hardhat run scripts/deploy.js --network sepolia
-```
-
-### Deploy to Hyperledger Besu
-```bash
-npx hardhat run scripts/deploy.js --network besu
-```
-
-Upon successful deployment, the script outputs the deployed contract address and transaction hash. Update `CONTRACT_ADDRESS` in `backend/.env` accordingly.
-
+Whenever the smart contract is deployed or updated:
+1. The deployment script records the transaction hash, deployed contract address, and ABI into `contracts/deployments/<network>.json`.
+2. The ABI is synchronized with the backend and frontend at `frontend/src/lib/abi/VotingPlatform.json`.
+3. Active addresses:
+   - **Hyperledger Besu (Chain ID `1337`)**: `0xf9fb4ED309385F3759b684B7B3A0d9769Eb7EC83`
+   - **Ethereum Sepolia (Chain ID `11155111`)**: `0x978e008c1122FbC4B4F4F45051133b7e851E7b6f`

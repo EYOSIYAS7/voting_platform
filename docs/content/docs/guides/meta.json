@@ -1,9 +1,4 @@
 {
-  "title": "User & Admin Guides",
-  "icon": "BookOpen",
-  "pages": [
-    "admin-guide",
-    "voter-guide"
-  ]
+  "title": "User & Administrator Guides",
+  "pages": ["admin-guide", "voter-guide"]
 }
-

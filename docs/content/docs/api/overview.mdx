@@ -1,0 +1,138 @@
+---
+title: API & Integration Overview
+description: REST API conventions, JWT authentication, and interactive Swagger explorer
+---
+
+# API & Integration Overview
+
+The Organizational Voting Platform provides a high-performance REST API built on **NestJS 10**, secured by **JSON Web Tokens (JWT)** and **CASL Attribute-Based Access Control (RBAC)**.
+
+---
+
+> [!TIP]
+> ### Interactive Swagger OpenAPI Explorer
+> For real-time, interactive exploration and testing of every endpoint, request schema, and DTO with live response execution, visit our Swagger UI at:
+> 
+> 👉 **[http://localhost:3001/api/docs](http://localhost:3001/api/docs)**
+
+---
+
+## 1. Authentication & Session Management
+
+All non-public endpoints require a standard **JWT Bearer Token** passed in the `Authorization` HTTP header.
+
+### Authenticating
+Submit an authorized employee email and password to receive an access token:
+
+```bash
+curl -X POST http://localhost:3001/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{
+    "email": "admin@organization.com",
+    "password": "SecurePassword123!"
+  }'
+```
+
+#### Successful Response (`200 OK`)
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "user": {
+    "id": "c1f7a28e-8e42-4b68-98e9-df721869e5d4",
+    "employeeId": "emp-001",
+    "email": "admin@organization.com",
+    "organizationId": "org-main",
+    "roles": ["SYSTEM_ADMIN", "ELECTION_ADMIN"]
+  }
+}
+```
+
+### Passing the Bearer Token
+Include the token in all subsequent requests:
+```bash
+curl -X GET http://localhost:3001/api/elections \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+```
+
+---
+
+## 2. HTTP Status Codes & Error Formats
+
+The API enforces standard HTTP status codes. All errors return a predictable, typed JSON structure:
+
+| HTTP Status | Meaning | Typical Scenario |
+| :--- | :--- | :--- |
+| `200 OK` | Request succeeded | Successful GET, PUT, or PATCH. |
+| `201 Created` | Resource created | Successful election, candidate, or vote creation. |
+| `400 Bad Request` | Validation failure | Missing required fields, invalid date window, or malformed UUID. |
+| `401 Unauthorized` | Missing / expired token | Missing `Authorization` header or expired JWT. |
+| `403 Forbidden` | Access denied | Non-admin attempting to access administrative workspaces or ineligible voter. |
+| `404 Not Found` | Resource not found | Target election, candidate, or employee does not exist. |
+| `409 Conflict` | Business invariant conflict | Attempting to cast a second ballot, or duplicate nomination. |
+| `500 Server Error` | Unhandled failure | EVM node unreachable or unexpected database error. |
+
+### Error Response Schema
+```json
+{
+  "statusCode": 409,
+  "message": "Voter emp-001 has already cast a ballot in this election",
+  "error": "Conflict",
+  "timestamp": "2026-11-03T16:30:00.000Z",
+  "path": "/api/voting/cast"
+}
+```
+
+---
+
+## 3. End-to-End API Workflow
+
+Below is the standard integration flow for authenticating, fetching eligible elections, casting a secret ballot, and retrieving cryptographic receipt proofs:
+
+<ApiFlow />
+
+### Step 1: Query Elections
+```bash
+curl -X GET http://localhost:3001/api/elections \
+  -H "Authorization: Bearer <TOKEN>"
+```
+
+### Step 2: Cast a Ballot (Zero-Gas Relayer)
+```bash
+curl -X POST http://localhost:3001/api/voting/cast \
+  -H "Authorization: Bearer <TOKEN>" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "electionId": "e9a7e28e-8e42-4b68-98e9-df721869e5d4",
+    "candidateId": "c4d2a17f-1111-4b68-98e9-df721869e5d4"
+  }'
+```
+
+#### Response (`201 Created`)
+```json
+{
+  "electionId": "e9a7e28e-8e42-4b68-98e9-df721869e5d4",
+  "onChainElectionId": "1",
+  "txHash": "0x5a18be29471f496180df4e2221b068da6c6c518db9e527d9ce9ec17208d1e901",
+  "status": "SUCCESS"
+}
+```
+
+### Step 3: Verify Vote Proof (Receipt Check)
+```bash
+curl -X GET http://localhost:3001/api/elections/e9a7e28e-8e42-4b68-98e9-df721869e5d4/verify-vote \
+  -H "Authorization: Bearer <TOKEN>"
+```
+
+#### Response (`200 OK`)
+```json
+{
+  "voted": true,
+  "txHash": "0x5a18be29471f496180df4e2221b068da6c6c518db9e527d9ce9ec17208d1e901",
+  "votedAt": "2026-11-03T16:32:15.000Z",
+  "candidateId": null
+}
+```
+
+> [!NOTE]
+> As part of the **Ballot Secrecy Invariant**, the verification endpoint intentionally returns `candidateId: null`. The system proves that your vote was successfully relayed and mined on-chain without revealing who you voted for.
+

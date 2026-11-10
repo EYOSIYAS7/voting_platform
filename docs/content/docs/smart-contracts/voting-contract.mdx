@@ -1,102 +1,127 @@
 ---
-title: VotingPlatform Specification
-description: Technical specification for VotingPlatform.sol smart contract
+title: VotingPlatform.sol Specification
+description: Detailed functional breakdown of the VotingPlatform smart contract
 ---
 
-# `VotingPlatform.sol` Contract Specification
+# VotingPlatform.sol Specification
 
-The `VotingPlatform` contract manages multiple simultaneous elections, candidate ballot slots, and immutable vote tallies using an administrative server-relay pattern.
+[`VotingPlatform.sol`](file:///d:/Projects/Voting_platform/contracts/contracts/VotingPlatform.sol) manages the core lifecycle, candidate slots, and atomic ballot tallies.
 
 ---
 
-## Data Structures
+## 1. Data Structures & State Storage
 
-### `Election`
+### The `Election` Struct
 ```solidity
 struct Election {
-    uint256 id;
-    string  title;
-    string  description;
-    string  imageUrl;
-    uint256 registrationStart;  // candidate registration start timestamp
-    uint256 registrationEnd;    // candidate registration deadline
-    uint256 votingStart;        // voting open timestamp
-    uint256 votingEnd;          // voting close timestamp
-    uint256 totalVotes;         // total ballots cast
-    bool    exists;
+    uint256 id;                 // On-chain election ID
+    string title;               // Public election title
+    string description;         // Description / ballot objective
+    string imageUrl;            // Optional banner URI
+    uint256 registrationStart;  // Registration opening timestamp
+    uint256 registrationEnd;    // Registration closing timestamp
+    uint256 votingStart;        // Voting window start
+    uint256 votingEnd;          // Voting window end (strict EVM cutoff)
+    uint256 totalVotes;         // Aggregate ballots mined
+    bool exists;                // Existence guard
 }
 ```
 
-### `Candidate`
+### The `Candidate` Struct
 ```solidity
 struct Candidate {
-    uint256 id;
-    uint256 electionId;
-    string  name;
-    string  description;
-    string  imageUrl;
-    address walletAddress;
-    uint256 voteCount;          // recorded ballot count
-    bool    approved;           // status flag
-    bool    exists;
+    uint256 id;                 // Ballot slot index (0, 1, 2...)
+    string name;                // Candidate full name
+    string info;                // Brief campaign slogan / platform
+    string imageUrl;            // Candidate profile photo URI
+    uint256 voteCount;          // Immutable vote count
+    bool exists;                // Existence guard
 }
 ```
 
 ---
 
-## Core Contract Methods
+## 2. Core State-Changing Functions
 
-### 1. `createElection`
+### `createElection`
+Invoked exclusively by the server relayer wallet (`onlyAdmin`) when an election enters `ACTIVE` or is published on-chain:
 ```solidity
 function createElection(
+    string calldata title,
+    string calldata description,
+    string calldata imageUrl,
+    uint256 registrationStart,
+    uint256 registrationEnd,
+    uint256 votingStart,
+    uint256 votingEnd
+) external onlyAdmin returns (uint256)
+```
+- Increments `_electionIdCounter++`.
+- Enforces `votingEnd > votingStart` and `votingEnd > block.timestamp`.
+- Emits `event ElectionCreated(uint256 indexed electionId, string title, uint256 votingStart, uint256 votingEnd)`.
+
+### `addCandidate`
+Registers an approved candidate onto the election's on-chain ballot:
+```solidity
+function addCandidate(
+    uint256 electionId,
+    string calldata name,
+    string calldata info,
+    string calldata imageUrl
+) external onlyAdmin returns (uint256)
+```
+- Assigns candidate index `cId` from 0 to $N-1$.
+- Initializes `voteCount = 0`.
+- Emits `event CandidateAdded(uint256 indexed electionId, uint256 indexed candidateId, string name)`.
+
+### `castVote`
+Casts a secret ballot on behalf of an eligible voter:
+```solidity
+function castVote(
+    uint256 electionId,
+    uint256 candidateId,
+    bytes32 voterRef
+) external onlyAdmin
+```
+- **Strict Mathematical Guard**:
+  ```solidity
+  require(block.timestamp >= election.votingStart, "VotingPlatform: voting not started");
+  require(block.timestamp <= election.votingEnd,   "VotingPlatform: voting ended");
+  ```
+- Increments `candidate.voteCount++`.
+- Increments `election.totalVotes++`.
+- Emits `event VoteCast(uint256 indexed electionId, uint256 indexed candidateId, bytes32 indexed voterRef)`.
+
+---
+
+## 3. Read-Only Query Functions
+
+### `getElection`
+Returns complete election metadata and current total vote tally:
+```solidity
+function getElection(uint256 electionId) external view returns (
+    uint256 id,
     string memory title,
     string memory description,
     string memory imageUrl,
     uint256 registrationStart,
     uint256 registrationEnd,
     uint256 votingStart,
-    uint256 votingEnd
-) external onlyAdmin returns (uint256 electionId);
+    uint256 votingEnd,
+    uint256 totalVotes,
+    bool exists
+)
 ```
-Initializes a new election slot on the blockchain. Emits `ElectionCreated(electionId, title, votingStart, votingEnd)`.
 
----
-
-### 2. `addCandidate`
+### `getCandidate`
+Returns candidate metadata and current immutable tally:
 ```solidity
-function addCandidate(
-    uint256 electionId,
+function getCandidate(uint256 electionId, uint256 candidateId) external view returns (
+    uint256 id,
     string memory name,
-    string memory description,
+    string memory info,
     string memory imageUrl,
-    address walletAddress,
-    bool approved
-) external onlyAdmin returns (uint256 candidateId);
+    uint256 voteCount,
+    bool exists
+)
 ```
-Registers a candidate on-chain within an existing election. Returns the zero-based or sequential `candidateId`.
-
----
-
-### 3. `vote` (Server-Relayed)
-```solidity
-function vote(
-    uint256 electionId,
-    uint256 candidateId,
-    bytes32 voterRef
-) external onlyAdmin;
-```
-Submits a ballot for a candidate in an active election.
-- Restricted to authorized relayer administrators (`onlyAdmin`).
-- Enforces that `block.timestamp >= votingStart` and `block.timestamp <= votingEnd`.
-- Increments `candidate.voteCount` and `election.totalVotes`.
-- Emits `VoteCast(electionId, candidateId, voterRef)`.
-  - `voterRef`: `keccak256(abi.encodePacked(employeeId))` provides an opaque, tamper-evident audit trace without revealing employee PII.
-
----
-
-### 4. Read Methods (Gas-Free)
-
-- **`getElection(uint256 electionId)`**: Returns election metadata and current total vote count.
-- **`getCandidate(uint256 electionId, uint256 candidateId)`**: Returns candidate details and individual vote tally.
-- **`getCandidateIds(uint256 electionId)`**: Returns array of all candidate IDs registered for an election.
-

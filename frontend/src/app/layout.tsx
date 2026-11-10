@@ -1,34 +1,27 @@
 import type { Metadata } from 'next';
-import { Inter, EB_Garamond } from 'next/font/google';
 import './globals.css';
 import { ThemeProvider } from '@/lib/context/ThemeContext';
 import { Providers } from './providers';
 
-const inter = Inter({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-inter',
-});
-
-const ebGaramond = EB_Garamond({
-  subsets: ['latin'],
-  display: 'swap',
-  variable: '--font-eb-garamond',
-});
-
 export const metadata: Metadata = {
-  title:       'INSA E-Voting Platform',
-  description: 'Cast and record cryptographically verified institutional votes on Hyperledger Besu.',
+  title: 'INSA Sovereign Vote · Internal Blockchain Voting Platform',
+  description:
+    'Internal institutional voting platform backed by an immutable Hyperledger Besu blockchain ledger with zero gas friction and absolute ballot secrecy.',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${ebGaramond.variable}`} suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://api.fontshare.com" crossOrigin="anonymous" />
         <link
-          href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..800;1,400..800&family=Inter:wght@300;400;500;600;700;800&display=swap"
+          href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500;600&display=swap"
+          rel="stylesheet"
+        />
+        <link
+          href="https://api.fontshare.com/v2/css?f[]=general-sans@300,400,500,600,700&display=swap"
           rel="stylesheet"
         />
         <script
@@ -39,9 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body>
         <ThemeProvider>
-          <Providers>
-            {children}
-          </Providers>
+          <Providers>{children}</Providers>
         </ThemeProvider>
       </body>
     </html>

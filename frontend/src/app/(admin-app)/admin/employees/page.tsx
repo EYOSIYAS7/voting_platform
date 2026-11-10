@@ -394,7 +394,6 @@ export default function EmployeesPage() {
             </div>
           ) : employees.length === 0 ? (
             <div className={styles.emptyState}>
-              <Users size={32} style={{ margin: '0 auto 0.75rem', opacity: 0.5 }} />
               <p>No employees found matching the selected filters.</p>
             </div>
           ) : (
@@ -455,8 +454,7 @@ export default function EmployeesPage() {
                             onClick={() => handleOpenRoles(emp)}
                             title="Manage roles & access"
                           >
-                            <KeyRound size={14} />
-                            <span>Roles</span>
+                            Roles
                           </button>
 
                           <button
@@ -465,7 +463,7 @@ export default function EmployeesPage() {
                             onClick={() => handleOpenEdit(emp)}
                             title="Edit details"
                           >
-                            <Edit2 size={14} />
+                            Edit
                           </button>
 
                           <button
@@ -475,7 +473,7 @@ export default function EmployeesPage() {
                             onClick={() => handleDeleteEmployee(emp)}
                             title="Delete employee"
                           >
-                            <Trash2 size={14} />
+                            Delete
                           </button>
                         </div>
                       </td>

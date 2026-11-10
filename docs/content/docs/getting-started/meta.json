@@ -1,9 +1,4 @@
 {
-  "title": "Getting Started",
-  "icon": "Rocket",
-  "pages": [
-    "quickstart",
-    "configuration"
-  ]
+  "title": "Getting Started & Operations",
+  "pages": ["quickstart", "configuration", "deployment"]
 }
-

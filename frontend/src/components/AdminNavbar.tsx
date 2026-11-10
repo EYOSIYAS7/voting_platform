@@ -15,8 +15,12 @@ import {
   Sun,
   Moon,
   ShieldAlert,
+  User,
+  BookOpen,
 } from 'lucide-react';
 import styles from './AdminNavbar.module.css';
+
+const DOCS_URL = process.env.NEXT_PUBLIC_DOCS_URL || 'http://localhost:3002';
 
 export function AdminNavbar() {
   const pathname = usePathname();
@@ -41,10 +45,6 @@ export function AdminNavbar() {
     logout();
     router.push('/admin');
   };
-
-  const initials = employee
-    ? `${employee.firstName?.[0] || ''}${employee.lastName?.[0] || ''}`.toUpperCase()
-    : 'SA';
 
   return (
     <>
@@ -75,7 +75,9 @@ export function AdminNavbar() {
 
           {/* User Profile Card */}
           <div className={styles.userProfile}>
-            <div className={styles.userAvatar}>{initials}</div>
+            <div className={styles.userAvatar}>
+              <User size={18} />
+            </div>
             <div className={styles.userInfo}>
               <span className={styles.userName}>
                 {employee ? `${employee.firstName} ${employee.lastName}` : (user?.email || 'Administrator')}
@@ -97,6 +99,18 @@ export function AdminNavbar() {
                 <span>{label}</span>
               </Link>
             ))}
+            <a
+              href={DOCS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.link}
+              onClick={closeMenu}
+              title="Interactive Platform Documentation & API Explorer"
+            >
+              <BookOpen size={17} />
+              <span>Documentation</span>
+              <ExternalLink size={12} style={{ marginLeft: 'auto', opacity: 0.6 }} />
+            </a>
           </nav>
 
           {/* Sidebar Footer */}
@@ -158,6 +172,16 @@ export function AdminNavbar() {
           </div>
 
           <div className={styles.topbarActions}>
+            <a
+              href={DOCS_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.docsBtn}
+              title="Interactive Platform Documentation (Port 3002)"
+            >
+              <BookOpen size={14} />
+              <span>Docs</span>
+            </a>
             <span className={styles.adminTag}>Security Clearance: Level 1</span>
           </div>
         </header>

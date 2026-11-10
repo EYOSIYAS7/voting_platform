@@ -1,48 +1,57 @@
 ---
 title: Introduction
-description: Enterprise-Grade Organizational Voting Platform backed by Blockchain & Cryptographic Auditing
+description: Enterprise-Grade Organizational Voting Platform backed by EVM Blockchain & Cryptographic Auditing
 ---
+
+import { Cards, Card } from 'fumadocs-ui/components/card';
 
 # Organizational Voting Platform
 
-Welcome to the official technical and operational documentation for the **Organizational Voting Platform**.
+Welcome to the technical and operational documentation for the **Organizational Voting Platform**.
 
-The platform is an enterprise-grade digital voting solution designed to provide **provably tamper-proof, transparent elections** for organizations, corporate bodies, and consortiums while preserving strict employee ballot secrecy and strict **one-person, one-vote** guarantees.
-
-```mermaid
-graph LR
-  Voter[Voter / Employee] -->|Cast Ballot| UI[Next.js Web App]
-  UI -->|Authenticated API| API[NestJS Backend]
-  API -->|Off-chain Metadata| DB[(PostgreSQL)]
-  API -->|Server Relayed Tx| Chain[Ethereum / Besu Blockchain]
-  Chain -->|Immutable Ballot & Tally| Audit[Public / Auditor Verification]
-```
+The platform conducts **provably fair, tamper-evident, and cryptographically verifiable digital elections** within corporate and institutional environments. It pairs a standard Web2 corporate user experience (zero-gas, zero-crypto friction) with an EVM-compatible blockchain ledger.
 
 ---
 
-## Key Platform Features
+## Architecture Topology
+
+<ArchitectureTopology />
+
+---
+
+## Documentation Sections
 
 <Cards>
-  <Card title="Dual-Controlled Lifecycle" href="/docs/architecture/election-lifecycle">
-    Automated time-based election advancement coupled with administrative override controls for registration, review, live voting, and tally conclusion.
+  <Card title="Architecture & Ballot Secrecy" href="/docs/architecture/system-overview">
+    Three-tier enterprise topology, mathematical identity decoupling, zero-foreign-key privacy, and dual lifecycle state synchronization.
   </Card>
-  <Card title="Blockchain Immutability" href="/docs/smart-contracts/overview">
-    Every ballot and candidate registry is permanently recorded on smart contracts deployed to Hyperledger Besu or Ethereum Sepolia.
+
+  <Card title="Getting Started & Operations" href="/docs/getting-started/quickstart">
+    Local Docker setup, environment variables, multi-chain configuration tabs (Besu vs. Sepolia), and production deployment runbooks.
   </Card>
-  <Card title="Zero-Gas Voter Experience" href="/docs/architecture/voting-protocol">
-    Voters never need cryptocurrency or gas tokens; transactions are verified and relayed through a secure server relayer wallet.
+
+  <Card title="Core Protocol & Verification" href="/docs/verification/overview">
+    Three-tier verification hierarchy: individual voter receipts (txHash), mathematical tally reconciliation, and double-voting audits.
   </Card>
-  <Card title="Role-Based Eligibility Engine" href="/docs/guides/admin-guide">
-    Granular rule engine supporting organization-wide and unit-scoped ballots with department and tenure filters.
+
+  <Card title="Smart Contracts & Security" href="/docs/smart-contracts/overview">
+    VotingPlatform.sol specifications, EVM non-repudiation time bounds, atomic tally increments, and Hardhat testing workspace.
+  </Card>
+
+  <Card title="User & Administrator Guides" href="/docs/guides/admin-guide">
+    Step-by-step operational workflows for creating elections, setting unit eligibility rules, non-destructive roll merge, and voting.
+  </Card>
+
+  <Card title="API & Integration Reference" href="/docs/api/overview">
+    REST API conventions, JWT authentication, end-to-end curl workflows, and direct link to the interactive Swagger UI.
   </Card>
 </Cards>
 
 ---
 
-## Documentation Structure
+## Quick Navigation by Role
 
-- **[Getting Started](/docs/getting-started/quickstart)**: Prerequisites, local Docker setup, database seeders, and environment variables.
-- **[System Architecture](/docs/architecture/system-overview)**: Technical layers, relational vs. on-chain boundaries, and voting secrecy.
-- **[Smart Contracts](/docs/smart-contracts/overview)**: Hardhat workspace, `VotingPlatform.sol` specifications, and network configurations.
-- **[Administrator & Voter Guides](/docs/guides/admin-guide)**: Operational workflows for creating elections, approving candidates, and casting ballots.
-- **[API Reference](/docs/api/elections)**: Interactive endpoints and DTO schemas auto-generated from backend Swagger OpenAPI specifications.
+- **For Full-Stack Developers**: Start with [System Overview](/docs/architecture/system-overview), [Smart Contracts](/docs/smart-contracts/overview), and the [API Reference](/docs/api/overview).
+- **For DevOps & Infrastructure Engineers**: Review the [Quickstart Guide](/docs/getting-started/quickstart), [Configuration Reference](/docs/getting-started/configuration), and [Production Deployment](/docs/getting-started/deployment).
+- **For Compliance Officers & Auditors**: Read the [Verification Overview](/docs/verification/overview), [Independent Auditor Guide](/docs/verification/independent-audit), and [Compliance Reports](/docs/verification/compliance-reports).
+- **For Election Administrators**: Follow the [Administrator Guide](/docs/guides/admin-guide) to configure rules and launch live elections.

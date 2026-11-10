@@ -18,7 +18,7 @@ import {
 import { CandidateCard } from '@/components/CandidateCard';
 import { ResultsChart } from '@/components/ResultsChart';
 import { CountdownTimer } from '@/components/CountdownTimer';
-import { CheckCircle, AlertTriangle, Info, ExternalLink, Copy, Check, Clock } from 'lucide-react';
+import { CheckCircle, AlertTriangle, Info, ExternalLink, Copy, Check, Clock, Award } from 'lucide-react';
 import styles from './election-detail.module.css';
 
 const STATUS_LABEL: Record<ElectionStatus, string> = {
@@ -61,7 +61,7 @@ export default function ElectionDetailPage() {
   const [isSubmittingNomination, setIsSubmittingNomination] = useState(false);
 
   // ── Vote state ─────────────────────────────────────────────────────────────
-  const [isVoting, setIsVoting] = useState(false);
+  const [votingCandidateId, setVotingCandidateId] = useState<string | null>(null);
 
   // ── Toast ──────────────────────────────────────────────────────────────────
   const [toast, setToast] = useState<{
@@ -132,7 +132,7 @@ export default function ElectionDetailPage() {
       showToast('Please sign in to vote', 'error');
       return;
     }
-    setIsVoting(true);
+    setVotingCandidateId(candidateId);
     try {
       const res = await electionsApi.castVote(electionDbId, { candidateId });
       setVotedForCandidateId(candidateId);
@@ -143,7 +143,7 @@ export default function ElectionDetailPage() {
       const msg = err.message || 'Failed to cast vote';
       showToast(msg, 'error');
     } finally {
-      setIsVoting(false);
+      setVotingCandidateId(null);
     }
   };
 
@@ -255,6 +255,10 @@ export default function ElectionDetailPage() {
   }));
 
   const totalVotes = BigInt(results?.totalVotes ?? 0);
+  const maxVotes = mappedCandidates.reduce(
+    (max, c) => (c.voteCount > max ? c.voteCount : max),
+    0n
+  );
 
   return (
     <div className={`container ${styles.page}`}>
@@ -291,7 +295,23 @@ export default function ElectionDetailPage() {
       <div className={styles.layout}>
         <div className={styles.leftCol}>
           <div className={`panel panel-pad ${styles.ballotPanel}`}>
-            <h2 className={styles.sectionTitle}>Candidates</h2>
+            <h2 className={styles.sectionTitle}>
+              {status === ElectionStatus.ENDED ? 'Final Ballot Results' : 'Candidates'}
+            </h2>
+
+            {status === ElectionStatus.ENDED && (
+              <div className={styles.concludedBanner}>
+                <div className={styles.concludedIcon}>
+                  <Award size={18} />
+                </div>
+                <div>
+                  <h3 className={styles.concludedTitle}>Official Certified Results</h3>
+                  <p className={styles.concludedDesc}>
+                    Voting has concluded. Final tallies are cryptographically locked on-chain. Total ballots cast: <strong>{totalVotes.toLocaleString()}</strong>.
+                  </p>
+                </div>
+              </div>
+            )}
 
             {candidates.length === 0 ? (
               <div className="empty-state">
@@ -312,9 +332,11 @@ export default function ElectionDetailPage() {
                     hasVoted={hasVoted}
                     isVotedFor={candidate.dbId === votedForCandidateId}
                     onVote={() => handleVote(candidate.dbId)}
-                    isLoadingVote={isVoting}
+                    isLoadingVote={votingCandidateId === candidate.dbId}
+                    isAnyVoting={votingCandidateId !== null}
                     totalVotes={totalVotes}
                     showResults={showLiveResults}
+                    isWinner={status === ElectionStatus.ENDED && totalVotes > 0n && candidate.voteCount === maxVotes}
                   />
                 ))}
               </div>

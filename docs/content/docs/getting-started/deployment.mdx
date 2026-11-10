@@ -1,0 +1,81 @@
+---
+title: Production Deployment & Operations
+description: Production containerization, health checks, and cross-chain environment discipline
+---
+
+# Production Deployment & Operations
+
+This runbook covers deploying the Organizational Voting Platform in production environments, orchestrating services with Docker Compose, and maintaining cross-chain environment discipline.
+
+---
+
+## 1. Production Docker Orchestration
+
+In production, all core components run in containerized environments managed via Docker Compose or Kubernetes:
+- **frontend (`web`)**: Next.js 16 container exposed on port `3000`.
+- **backend (`api`)**: NestJS 10 enterprise API and Relayer on port `3001`.
+- **docs (`docs`)**: Fumadocs interactive developer hub on port `3002`.
+- **postgres-db (`db`)**: PostgreSQL 16 container with persistent volumes on port `5435`.
+- **Ingress Proxy**: Nginx or Cloudflare managing SSL termination and reverse proxy routing.
+
+### Production Build Commands
+```bash
+# Build backend distribution
+pnpm --filter backend build
+
+# Build frontend production bundle
+pnpm --filter frontend build
+
+# Build documentation portal
+pnpm --filter docs build
+```
+
+---
+
+## 2. Multi-Chain Environment Discipline
+
+> [!WARNING]
+> ### Invariant 6: Preventing On-Chain Counter Collisions
+> Each smart contract deployment maintains an independent auto-incrementing counter (`_electionIdCounter++`).
+> 
+> - **Sepolia Contract**: `0x978e008c1122FbC4B4F4F45051133b7e851E7b6f`
+> - **Besu Contract**: `0xf9fb4ED309385F3759b684B7B3A0d9769Eb7EC83`
+> 
+> If you create elections on Sepolia and subsequently switch the backend connection to Besu using the same database, the on-chain IDs will collide and transaction hashes will fail to resolve.
+
+### Safe Chain Reset Runbook
+If you switch active blockchain networks (e.g. from Sepolia testing to Besu consortium production), execute this safe reset to clear election records while **preserving all user accounts, passwords, employee rosters, and department hierarchies**:
+
+```sql
+-- Connect to PostgreSQL and clear ONLY election-specific tables:
+TRUNCATE TABLE election_voters CASCADE;
+TRUNCATE TABLE candidates CASCADE;
+TRUNCATE TABLE eligibility_rules CASCADE;
+TRUNCATE TABLE elections CASCADE;
+```
+After executing the truncate query:
+1. Update `backend/.env` with the target network RPC and contract address.
+2. Restart the backend service (`pnpm run start:dev` or Docker container restart).
+3. The platform will initialize fresh on-chain election slots on the new network with zero data conflicts.
+
+---
+
+## 3. Operational Monitoring & Health Checks
+
+### Backend Health Check
+Verify the NestJS process is healthy and connected to the database:
+```bash
+curl -I http://localhost:3001/api/elections
+# Expect HTTP/1.1 200 OK
+```
+
+### Relayer Wallet Balance Check
+Monitor the relayer account balance to ensure transaction execution does not stall:
+
+```bash
+# Query Besu relayer balance via JSON-RPC
+curl -s -X POST http://172.27.3.251/rpc \
+  -H "Content-Type: application/json" \
+  -d '{"jsonrpc":"2.0","method":"eth_getBalance","params":["0xC7EA0c7c299120fD3DC85EF9f10e12254B8d2971", "latest"],"id":1}'
+```
+
