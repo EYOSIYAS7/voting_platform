@@ -48,6 +48,13 @@ export class ElectionVoter {
   @Column({ type: 'varchar', nullable: true })
   txHash: string | null;
 
+  /**
+   * All tx hashes for this ballot (MULTI_SELECT proposals send one tx per
+   * selected option). Hashes only — never the chosen options.
+   */
+  @Column({ type: 'simple-json', nullable: true })
+  txHashes: string[] | null;
+
   /** Whether this employee has already voted */
   @Column({ default: false })
   hasVoted: boolean;

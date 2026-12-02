@@ -29,6 +29,9 @@ import { ElectionVoter } from './modules/election/entities/election-voter.entity
 // Phase 4 Entities
 import { Candidate } from './modules/candidate/entities/candidate.entity.js';
 
+// Phase 6 Entities
+import { ProposalOption } from './modules/proposal/entities/proposal-option.entity.js';
+
 // Phase 1 Feature Modules
 import { OrganizationModule } from './modules/organization/organization.module.js';
 import { OrganizationalUnitModule } from './modules/organizational-unit/organizational-unit.module.js';
@@ -47,6 +50,9 @@ import { CandidateModule } from './modules/candidate/candidate.module.js';
 
 // Phase 5 Feature Modules
 import { VotingModule } from './modules/voting/voting.module.js';
+
+// Phase 6 Feature Modules (decision voting)
+import { ProposalModule } from './modules/proposal/proposal.module.js';
 
 @Module({
   imports: [
@@ -94,6 +100,8 @@ import { VotingModule } from './modules/voting/voting.module.js';
           ElectionVoter,
           // Phase 4
           Candidate,
+          // Phase 6
+          ProposalOption,
         ],
         synchronize: process.env.APP_ENV !== 'production',  // auto-migrate in dev only
         logging:     process.env.APP_ENV === 'development',
@@ -118,6 +126,9 @@ import { VotingModule } from './modules/voting/voting.module.js';
 
     // Phase 5
     VotingModule,
+
+    // Phase 6
+    ProposalModule,
   ],
 
   providers: [

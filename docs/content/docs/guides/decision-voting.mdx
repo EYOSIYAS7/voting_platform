@@ -1,0 +1,109 @@
+---
+title: Decision Voting
+description: Tamper-evident votes on project, procurement, budget and policy decisions
+---
+
+# Decision Voting
+
+Besides electing people, the platform can put **decisions** to a vote: approving a project, choosing a vendor, ratifying a budget or adopting a policy. Decision votes use the same eligibility rules, voter roll, server relay and smart contract as elections, so they have the same guarantees:
+
+- **Secret ballot**: the database records only *that* you voted (plus transaction hashes), never *what* you chose.
+- **Tamper-evident**: the proposal text, its options, the decision rules and the eligible-voter count are anchored on-chain when voting opens.
+- **Independently verifiable**: anyone with chain access can recompute the outcome.
+
+---
+
+## Ballot formats
+
+| Format | Voter picks | Typical use |
+| :--- | :--- | :--- |
+| **Yes / No / Abstain** | exactly one of the three | approve a project or budget |
+| **Single choice** | exactly one option | select one vendor out of several bids |
+| **Multi-select (approval)** | up to *N* options | shortlist 3 of 8 initiatives |
+
+## Decision rules
+
+Every decision has a **quorum** and a **threshold**, both set as percentages when it is created.
+
+- **Quorum** is the share of eligible voters who must vote. If turnout is too low, the result is **No quorum**, whatever the counts.
+- **Threshold** depends on the format:
+
+| Format | Passes when | Tie |
+| :--- | :--- | :--- |
+| Yes / No / Abstain | `Yes ÷ (Yes + No) ≥ threshold` **and** Yes > No. Abstentions count toward quorum only. | Yes = No |
+| Single choice | the leading option's share of ballots ≥ threshold | two or more options share the top count |
+| Multi-select | each option approved by ≥ threshold % of voters qualifies; the top *N* qualifiers win | qualifiers tie across the *N*-th place |
+
+The outcome is one of **Passed**, **Rejected**, **No quorum** or **Tie**. While voting is open the tally page shows a *provisional* outcome; it becomes official when voting closes.
+
+---
+
+## Creating a decision (Election / System admins)
+
+1. Go to **Decisions → New decision** (`/create-decision`).
+2. **Proposal**: write the title, category and the full proposal text. Optionally add supporting documents: pick the file so your browser computes its SHA-256 fingerprint (the file is *not* uploaded), and paste the link where voters can read it.
+3. **Ballot & rules**: choose the format, enter the options (Yes/No/Abstain is generated for you), then set quorum, threshold and the voting window.
+4. **Eligibility**: same rule builder as elections (units, positions, tenure, individuals). No rules means all active employees.
+5. **Review & create**: the decision is saved as a draft and can still be edited.
+
+Voting opens automatically at the scheduled time (the 10-second lifecycle scheduler), or right away with **Open voting now** on the decision page. Opening a decision:
+
+1. computes the voter roll and freezes its size;
+2. hashes the proposal document and writes a manifest to the chain;
+3. publishes every option as an on-chain ballot slot.
+
+From then on the decision cannot be edited.
+
+---
+
+## How it is anchored on-chain
+
+The existing `VotingPlatform` contract is reused unchanged (see ADR 0004). The election's on-chain `description` holds a compact manifest:
+
+```json
+{"v":1,"kind":"PROPOSAL","fmt":"MULTI_SELECT","max":3,"q":50,"t":50,"elig":124,"doc":"sha256:…"}
+```
+
+`doc` is the SHA-256 of the canonical JSON (keys sorted) of the title, body, category, format, max selections, options (in order) and attachments (name, link, file hash).
+
+```mermaid
+sequenceDiagram
+  participant V as Voter
+  participant B as Backend (relay)
+  participant C as VotingPlatform.sol
+  V->>B: POST /proposals/:id/vote {optionIds}
+  B->>B: eligible? not yet voted? claim ballot
+  B->>C: vote(electionId, slot, keccak256(employeeId)) × selections
+  C-->>B: VoteCast events
+  B->>B: store hasVoted + tx hashes (no choices)
+  B-->>V: transaction receipts
+```
+
+A multi-select ballot is one `vote()` transaction per selected option, all sharing the voter's opaque `voterRef`. **Turnout** is therefore the number of *distinct* `voterRef`s in the `VoteCast` logs, not the contract's `totalVotes`, which counts selections.
+
+---
+
+## Verifying a decision
+
+The **Integrity** panel on every decision page (`GET /api/proposals/:id/verify`) checks that:
+
+- the stored proposal document still hashes to the `doc` value on-chain;
+- quorum, threshold, format and eligible count match the on-chain manifest;
+- every option matches the name of its on-chain slot;
+- turnout from the chain logs equals the number of voters in the voter roll.
+
+To verify without trusting the backend at all, read `getElection(id).description` and `getResults(id)` from the contract, count distinct `voterRef`s in `VoteCast(id, …)` events, and apply the rules in the table above.
+
+## API summary
+
+| Method | Path | Notes |
+| :--- | :--- | :--- |
+| `POST` | `/api/proposals` | `create:proposal` |
+| `GET` | `/api/proposals`, `/mine`, `/created-by-me`, `/:id` | |
+| `PUT` | `/api/proposals/:id` | drafts only, `update:proposal` |
+| `PATCH` | `/api/proposals/:id/status` | `ACTIVE` opens and publishes, `ENDED`, `CANCELLED` |
+| `POST` | `/api/proposals/:id/vote` | body `{ "optionIds": [...] }` |
+| `GET` | `/api/proposals/:id/results` | live on-chain tally + outcome |
+| `GET` | `/api/proposals/:id/verify` | integrity checks + your receipts |
+
+Eligibility rules and the voter roll keep using `/api/elections/:id/eligibility-rules`, `/compute-voters`, `/voters` and `/my-eligibility`.

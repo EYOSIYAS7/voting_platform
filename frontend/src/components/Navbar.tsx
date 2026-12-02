@@ -35,6 +35,7 @@ export function Navbar() {
   const links = [
     { href: '/dashboard', label: 'Overview', exact: true },
     { href: '/elections', label: 'Elections', exact: false },
+    { href: '/decisions', label: 'Decisions', exact: false },
     ...(canManageElections
       ? [
           { href: '/create-election', label: 'Create Election', exact: false },

@@ -62,6 +62,13 @@ export class BlockchainService implements OnModuleInit {
   private contractAddress!: Address;
   private besuChain!: Chain;
 
+  /**
+   * Relayer mutex. Every state-changing tx is *submitted* through this queue so
+   * nonces are assigned serially (AGENTS.md invariant #3). Receipts are awaited
+   * outside the lock so throughput isn't bound by block time.
+   */
+  private txQueue: Promise<void> = Promise.resolve();
+
   constructor(private readonly config: ConfigService) {}
 
   onModuleInit() {
@@ -120,6 +127,15 @@ export class BlockchainService implements OnModuleInit {
     this.logger.log(`   RPC       : ${rpcUrl}`);
   }
 
+  private withTxLock<T>(fn: () => Promise<T>): Promise<T> {
+    const result = this.txQueue.then(fn);
+    this.txQueue = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
+
   // ─────────────────── Elections ────────────────────────────────────────────
 
   /**
@@ -134,7 +150,7 @@ export class BlockchainService implements OnModuleInit {
     registrationEnd: bigint;
     votingStart: bigint;
     votingEnd: bigint;
-  }): Promise<bigint> {
+  }): Promise<{ electionId: bigint; blockNumber: bigint }> {
     const { request } = await this.publicClient.simulateContract({
       address: this.contractAddress,
       abi: VOTING_ABI,
@@ -151,7 +167,7 @@ export class BlockchainService implements OnModuleInit {
       account: this.walletClient.account,
     });
 
-    const txHash = await this.walletClient.writeContract(request);
+    const txHash = await this.withTxLock(() => this.walletClient.writeContract(request));
     this.logger.log(`createElection tx: ${txHash}`);
 
     const receipt = await this.publicClient.waitForTransactionReceipt({
@@ -174,7 +190,7 @@ export class BlockchainService implements OnModuleInit {
 
     // The first indexed topic (topic[1]) is the electionId as a bytes32 padded uint256
     const electionId = BigInt(log.topics[1] as string);
-    return electionId;
+    return { electionId, blockNumber: receipt.blockNumber };
   }
 
   // ─────────────────── Candidates ───────────────────────────────────────────
@@ -204,7 +220,7 @@ export class BlockchainService implements OnModuleInit {
       account: this.walletClient.account,
     });
 
-    const txHash = await this.walletClient.writeContract(request);
+    const txHash = await this.withTxLock(() => this.walletClient.writeContract(request));
     this.logger.log(`addCandidate tx: ${txHash}`);
 
     const receipt = await this.publicClient.waitForTransactionReceipt({
@@ -252,7 +268,7 @@ export class BlockchainService implements OnModuleInit {
       account: this.walletClient.account,
     });
 
-    const txHash = await this.walletClient.writeContract(request);
+    const txHash = await this.withTxLock(() => this.walletClient.writeContract(request));
     this.logger.log(`vote tx: ${txHash}`);
 
     const receipt = await this.publicClient.waitForTransactionReceipt({
@@ -265,7 +281,96 @@ export class BlockchainService implements OnModuleInit {
     return txHash;
   }
 
+  /**
+   * Cast one vote() per selected slot for the same voterRef (MULTI_SELECT
+   * decision votes). The contract has no per-voter state, so each call simply
+   * increments its slot and emits VoteCast.
+   *
+   * To make a partial ballot practically impossible, ALL calls are simulated
+   * before any is sent, then all are submitted back-to-back with consecutive
+   * nonces while holding the relayer lock.
+   *
+   * Returns every submitted hash plus whether all of them succeeded. When
+   * `submitted` is empty nothing reached the chain and the ballot may be retried.
+   */
+  async castMultiVoteOnChain(params: {
+    onChainElectionId: bigint;
+    onChainSlotIds: bigint[];
+    voterRef: `0x${string}`;
+  }): Promise<{ submitted: `0x${string}`[]; allSucceeded: boolean; error?: string }> {
+    const requests = await Promise.all(
+      params.onChainSlotIds.map(async (slotId) => {
+        const { request } = await this.publicClient.simulateContract({
+          address: this.contractAddress,
+          abi: VOTING_ABI,
+          functionName: 'vote',
+          args: [params.onChainElectionId, slotId, params.voterRef],
+          account: this.walletClient.account,
+        });
+        return request;
+      }),
+    );
+
+    const submitted: `0x${string}`[] = [];
+    let error: string | undefined;
+
+    await this.withTxLock(async () => {
+      let nonce = await this.publicClient.getTransactionCount({
+        address: this.walletClient.account!.address,
+        blockTag: 'pending',
+      });
+      for (const request of requests) {
+        try {
+          submitted.push(await this.walletClient.writeContract({ ...request, nonce }));
+          nonce++;
+        } catch (err: any) {
+          error = err?.shortMessage ?? err?.message ?? String(err);
+          break;
+        }
+      }
+    });
+
+    this.logger.log(`multi-vote txs: ${submitted.join(', ')}`);
+
+    const receipts = await Promise.allSettled(
+      submitted.map((hash) => this.publicClient.waitForTransactionReceipt({ hash })),
+    );
+    const failed = receipts.filter(
+      (r) => r.status === 'rejected' || r.value.status !== 'success',
+    ).length;
+    if (failed > 0) error ??= `${failed} vote tx(s) failed or reverted`;
+
+    return {
+      submitted,
+      allSucceeded: !error && submitted.length === requests.length,
+      error,
+    };
+  }
+
   // ─────────────────── Read-only ────────────────────────────────────────────
+
+  /**
+   * All VoteCast events for an election. Turnout = distinct voterRefs.
+   * Reading turnout from the chain (not the DB) keeps quorum verifiable.
+   */
+  async getVoteCastLogs(onChainElectionId: bigint, fromBlock: bigint) {
+    const logs = await this.publicClient.getLogs({
+      address: this.contractAddress,
+      event: VOTING_ABI.find(
+        (x): x is Extract<(typeof VOTING_ABI)[number], { type: 'event'; name: 'VoteCast' }> =>
+          x.type === 'event' && x.name === 'VoteCast',
+      )!,
+      args: { electionId: onChainElectionId },
+      fromBlock,
+      toBlock: 'latest',
+    });
+    return logs.map((l) => ({
+      candidateId: l.args.candidateId as bigint,
+      voterRef: l.args.voterRef as `0x${string}`,
+      txHash: l.transactionHash,
+      blockNumber: l.blockNumber,
+    }));
+  }
 
   async getResultsOnChain(onChainElectionId: bigint) {
     return this.publicClient.readContract({

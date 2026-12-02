@@ -232,4 +232,49 @@ describe("VotingPlatform", function () {
       expect(await platform.getElectionStatus(eid)).to.equal("Ended");
     });
   });
+  // ─────────────────────────────────────────────────────────────────────────
+  // Decision voting (proposals) reuses this contract unchanged: options are
+  // candidate slots added by the relay, and a MULTI_SELECT ballot is several
+  // vote() calls sharing one voterRef. These tests pin that behaviour down.
+  describe("Decision voting (server relay)", function () {
+    let eid;
+    const ref = (s) => ethers.keccak256(ethers.toUtf8Bytes(s));
+    const manifest = JSON.stringify({ v: 1, kind: "PROPOSAL", fmt: "MULTI_SELECT", max: 2, q: 50, t: 50, elig: 3, doc: "sha256:" + "a".repeat(64) });
+
+    beforeEach(async function () {
+      const r = await latestPlus(1), re = await latestPlus(2),
+            vs = await latestPlus(3), ve = await latestPlus(3600);
+      await platform.createElection("Pick vendors", manifest, "", r, re, vs, ve);
+      eid = 1n;
+      for (const name of ["Vendor A", "Vendor B", "Vendor C"]) {
+        await platform.addCandidate(eid, name, "", "", owner.address);
+      }
+      await time.increase(5);
+    });
+
+    it("stores the proposal manifest verbatim as the election description", async function () {
+      const e = await platform.getElection(eid);
+      expect(e.description).to.equal(manifest);
+    });
+
+    it("one voterRef can approve several options, each emitting VoteCast", async function () {
+      const v = ref("employee-1");
+      await expect(platform.vote(eid, 1n, v)).to.emit(platform, "VoteCast").withArgs(eid, 1n, v);
+      await expect(platform.vote(eid, 3n, v)).to.emit(platform, "VoteCast").withArgs(eid, 3n, v);
+      await platform.vote(eid, 3n, ref("employee-2"));
+
+      const results = await platform.getResults(eid);
+      expect(results.map((c) => c.voteCount)).to.deep.equal([1n, 0n, 2n]);
+      // totalVotes counts selections, not voters — turnout = distinct voterRefs in logs
+      expect((await platform.getElection(eid)).totalVotes).to.equal(3n);
+
+      const logs = await platform.queryFilter(platform.filters.VoteCast(eid));
+      expect(new Set(logs.map((l) => l.args.voterRef)).size).to.equal(2);
+    });
+
+    it("only the relay (admin) can cast decision votes", async function () {
+      await expect(platform.connect(voter1).vote(eid, 1n, ref("x")))
+        .to.be.revertedWith("VotingPlatform: caller is not admin");
+    });
+  });
 });

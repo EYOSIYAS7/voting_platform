@@ -343,6 +343,8 @@ export interface EligibilityCheckResponse {
   electionId: string;
   employeeId: string;
   isEligible: boolean;
+  /** Field name the backend actually returns (GET /elections/:id/my-eligibility) */
+  eligible?: boolean;
   hasVoted: boolean;
   votedAt: string | null;
   reason?: string;
@@ -439,4 +441,160 @@ export interface VoteProofResponse {
   txHash: string | null;
   votedAt: string | null;
   candidateId: null; // intentionally null to preserve ballot secrecy
+}
+
+// ── Decision Voting (Proposals) ────────────────────────────────────────────────
+// A proposal is an Election with kind = PROPOSAL: a vote on a *thing*
+// (project, procurement, budget, policy) instead of on people.
+
+export enum ElectionKind {
+  ELECTION = "ELECTION",
+  PROPOSAL = "PROPOSAL",
+}
+
+export enum ProposalCategory {
+  PROJECT = "PROJECT",
+  PROCUREMENT = "PROCUREMENT",
+  BUDGET = "BUDGET",
+  POLICY = "POLICY",
+  OTHER = "OTHER",
+}
+
+export enum BallotFormat {
+  YES_NO_ABSTAIN = "YES_NO_ABSTAIN",
+  SINGLE_CHOICE = "SINGLE_CHOICE",
+  MULTI_SELECT = "MULTI_SELECT",
+}
+
+export enum ProposalOutcome {
+  PASSED = "PASSED",
+  REJECTED = "REJECTED",
+  NO_QUORUM = "NO_QUORUM",
+  TIE = "TIE",
+}
+
+export interface ProposalAttachment {
+  name: string;
+  url: string;
+  /** Hex SHA-256 of the file contents */
+  sha256: string;
+}
+
+export interface ProposalOption {
+  id: string;
+  electionId: string;
+  label: string;
+  description: string | null;
+  position: number;
+  systemKey: "YES" | "NO" | "ABSTAIN" | null;
+  onChainSlotId: number | null;
+}
+
+export interface ProposalOutcomeDetails {
+  turnout: number;
+  eligibleCount: number;
+  turnoutPercent: number;
+  quorumMet: boolean;
+  winningOptionIds: string[];
+  tiedOptionIds: string[];
+  reason: string;
+  turnoutSource?: "chain" | "database";
+}
+
+export interface Proposal extends Election {
+  kind: ElectionKind;
+  proposalCategory: ProposalCategory | null;
+  ballotFormat: BallotFormat | null;
+  maxSelections: number | null;
+  body: string | null;
+  attachments: ProposalAttachment[] | null;
+  quorumPercent: number | null;
+  thresholdPercent: number | null;
+  documentHash: string | null;
+  eligibleCountAtPublish: number | null;
+  onChainPublishBlock: string | null;
+  outcome: ProposalOutcome | null;
+  outcomeDetails: ProposalOutcomeDetails | null;
+  outcomeComputedAt: string | null;
+}
+
+export interface ProposalWithDetails extends Proposal {
+  options: ProposalOption[];
+  eligibilityRules: EligibilityRule[];
+}
+
+export interface ProposalOptionInput {
+  label: string;
+  description?: string;
+}
+
+export interface CreateProposalDto {
+  title: string;
+  description?: string;
+  body: string;
+  organizationId: string;
+  category: ProposalCategory;
+  ballotFormat: BallotFormat;
+  maxSelections?: number;
+  options?: ProposalOptionInput[];
+  attachments?: ProposalAttachment[];
+  quorumPercent: number;
+  thresholdPercent: number;
+  startDate: string;
+  endDate: string;
+  eligibilityRules?: CreateEligibilityRuleDto[];
+}
+
+export interface CastProposalVoteResponse {
+  txHashes: string[];
+  votedAt: string;
+  complete: boolean;
+}
+
+export interface ProposalOptionResult {
+  optionId: string;
+  label: string;
+  description: string | null;
+  systemKey: ProposalOption["systemKey"];
+  onChainSlotId: number | null;
+  votes: number;
+  percentOfVoters: number;
+}
+
+export interface ProposalResultsResponse {
+  proposalId: string;
+  onChainElectionId: string;
+  title: string;
+  status: ElectionStatus;
+  ballotFormat: BallotFormat;
+  quorumPercent: number;
+  thresholdPercent: number;
+  maxSelections: number | null;
+  turnout: number;
+  turnoutSource: "chain" | "database";
+  eligibleCount: number;
+  totalSelections: number;
+  options: ProposalOptionResult[];
+  outcome: ProposalOutcomeDetails & { outcome: ProposalOutcome; final: boolean };
+}
+
+export interface ProposalVerification {
+  published: boolean;
+  onChainElectionId?: string;
+  onChainPublishBlock?: string | null;
+  onChainManifest?: {
+    v: number; kind: "PROPOSAL"; fmt: string; max: number; q: number; t: number; elig: number; doc: string;
+  } | null;
+  onChainDescriptionRaw?: string;
+  documentHash: {
+    computed: string;
+    onChain: string | null;
+    recordedAtPublish?: string | null;
+    matches: boolean | null;
+  };
+  rulesMatchDatabase?: boolean;
+  options?: { optionId: string; label: string; onChainSlotId: number | null; onChainName: string | null; matches: boolean }[];
+  allOptionsMatch?: boolean;
+  turnout?: { chain: number | null; database: number; matches: boolean | null };
+  myBallot?: { voted: boolean; txHashes: string[]; votedAt: string | null };
 }

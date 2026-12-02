@@ -1,0 +1,7 @@
+/* Radio cards are <button>s here (keyboard accessible); reset native button styles. */
+.choice {
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  align-items: flex-start;
+}

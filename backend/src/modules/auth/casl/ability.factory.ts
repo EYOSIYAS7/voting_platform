@@ -9,7 +9,7 @@ export type AppAbility = MongoAbility;
  * Defines what each system role is allowed to do.
  *
  * SYSTEM_ADMIN   → can manage everything
- * ELECTION_ADMIN → can manage elections + candidates + view employees
+ * ELECTION_ADMIN → can manage elections + proposals + candidates + view employees
  * EMPLOYEE       → can read elections they are eligible for, cast votes
  * AUDITOR        → read-only access to elections, results, audit logs
  */
@@ -38,6 +38,12 @@ export class AbilityFactory {
       can('update', 'election');
       can('delete', 'election');
 
+      // Decision voting (proposals)
+      can('create', 'proposal');
+      can('read',   'proposal');
+      can('update', 'proposal');
+      can('delete', 'proposal');
+
       // Candidate management
       can('create', 'candidate');
       can('read',   'candidate');
@@ -64,6 +70,7 @@ export class AbilityFactory {
     if (roles.includes(SystemRole.EMPLOYEE)) {
       // Self-service
       can('read', 'election');          // elections they are eligible for
+      can('read', 'proposal');          // decision votes they are eligible for
       can('create', 'vote');            // cast vote (enforced by eligibility engine)
       can('read', 'result');            // view results of completed elections
       can('read', 'profile');           // own profile
@@ -78,6 +85,7 @@ export class AbilityFactory {
 
     if (roles.includes(SystemRole.AUDITOR)) {
       can('read', 'election');
+      can('read', 'proposal');
       can('read', 'result');
       can('read', 'audit');
       can('read', 'organization');

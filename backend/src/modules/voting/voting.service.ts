@@ -13,8 +13,16 @@ import { keccak256, toBytes } from 'viem';
 
 import {
   Election,
+  ElectionKind,
   ElectionStatus,
 } from '../election/entities/election.entity.js';
+import { ProposalOption } from '../proposal/entities/proposal-option.entity.js';
+import {
+  buildOnChainManifest,
+  buildProposalDocument,
+  hashProposalDocument,
+  serializeManifest,
+} from '../proposal/proposal-manifest.js';
 import { ElectionVoter } from '../election/entities/election-voter.entity.js';
 import {
   Candidate,
@@ -28,6 +36,16 @@ import { CastVoteDto, PublishElectionDto } from './dto/voting.dto.js';
 export class VotingService {
   private readonly logger = new Logger(VotingService.name);
 
+  /**
+   * Per-election publish queue. startElection() and the 10s self-healing loop
+   * both call publishBallotEntries(); on a slow chain (Sepolia ~12s blocks)
+   * they overlap and would each add every entry, creating duplicate on-chain
+   * slots. Serialising per election makes the second caller see the slots the
+   * first one recorded. In-process only — the backend runs a single replica
+   * (docs/adr/0002).
+   */
+  private readonly ballotPublishQueue = new Map<string, Promise<void>>();
+
   constructor(
     @InjectRepository(Election)
     private readonly electionRepo: Repository<Election>,
@@ -37,6 +55,9 @@ export class VotingService {
 
     @InjectRepository(Candidate)
     private readonly candidateRepo: Repository<Candidate>,
+
+    @InjectRepository(ProposalOption)
+    private readonly optionRepo: Repository<ProposalOption>,
 
     private readonly blockchain: BlockchainService,
     private readonly dataSource: DataSource,
@@ -100,23 +121,134 @@ export class VotingService {
     const votingStart = BigInt(vStart);
     const votingEnd = BigInt(vEnd);
 
-    const onChainId = await this.blockchain.createElectionOnChain({
-      title: election.title,
-      description: election.description ?? '',
-      imageUrl: dto.imageUrl ?? '',
-      registrationStart,
-      registrationEnd,
-      votingStart,
-      votingEnd,
-    });
+    let onChainDescription = election.description ?? '';
+    if (election.kind === ElectionKind.PROPOSAL) {
+      onChainDescription = await this.prepareProposalManifest(election);
+    }
+
+    const { electionId: onChainId, blockNumber } =
+      await this.blockchain.createElectionOnChain({
+        title: election.title,
+        description: onChainDescription,
+        imageUrl: dto.imageUrl ?? '',
+        registrationStart,
+        registrationEnd,
+        votingStart,
+        votingEnd,
+      });
 
     election.onChainElectionId = onChainId.toString();
+    election.onChainPublishBlock = blockNumber.toString();
     await this.electionRepo.save(election);
 
     this.logger.log(
       `Election ${electionId} published on-chain as ID ${onChainId}`,
     );
     return { election, onChainElectionId: onChainId.toString() };
+  }
+
+  /**
+   * Freezes a proposal's document hash + decision rules + eligible count into
+   * the string that becomes the on-chain election description.
+   * Requires the voter roll to be computed (ElectionService.startElection
+   * does this before publishing).
+   */
+  private async prepareProposalManifest(election: Election): Promise<string> {
+    if (!election.votersComputed) {
+      throw new BadRequestException(
+        'Compute the voter roll before publishing a proposal (its eligible count is anchored on-chain).',
+      );
+    }
+    const options = await this.optionRepo.find({
+      where: { electionId: election.id },
+      order: { position: 'ASC' },
+    });
+    if (options.length < 2) {
+      throw new BadRequestException('A proposal needs at least 2 options.');
+    }
+
+    const eligibleCount = await this.voterRepo.count({
+      where: { electionId: election.id, isEligible: true },
+    });
+    const documentHash = hashProposalDocument(buildProposalDocument(election, options));
+
+    election.documentHash = documentHash;
+    election.eligibleCountAtPublish = eligibleCount;
+
+    return serializeManifest(
+      buildOnChainManifest({
+        format: election.ballotFormat!,
+        maxSelections: election.maxSelections,
+        quorumPercent: election.quorumPercent ?? 0,
+        thresholdPercent: election.thresholdPercent ?? 50,
+        eligibleCount,
+        documentHash,
+      }),
+    );
+  }
+
+  /**
+   * Publishes every not-yet-published ballot entry for an election:
+   * APPROVED candidates for elections, all options for proposals.
+   * Idempotent and serialised per election; individual failures are logged
+   * and retried by the lifecycle self-healing loop.
+   */
+  async publishBallotEntries(electionId: string): Promise<void> {
+    const prev = this.ballotPublishQueue.get(electionId) ?? Promise.resolve();
+    const run = prev.then(() => this.publishBallotEntriesNow(electionId));
+    const tail = run.catch(() => undefined);
+    this.ballotPublishQueue.set(electionId, tail);
+    try {
+      await run;
+    } finally {
+      if (this.ballotPublishQueue.get(electionId) === tail) {
+        this.ballotPublishQueue.delete(electionId);
+      }
+    }
+  }
+
+  /** Re-reads state on every run, so a queued second call publishes nothing new. */
+  private async publishBallotEntriesNow(electionId: string): Promise<void> {
+    const election = await this.requireElection(electionId);
+    if (!election.onChainElectionId) return;
+
+    if (election.kind === ElectionKind.PROPOSAL) {
+      const options = await this.optionRepo.find({
+        where: { electionId },
+        order: { position: 'ASC' },
+      });
+      const walletAddress = await this.blockchain.getServerWalletAddress();
+      for (const opt of options) {
+        if (opt.onChainSlotId !== null) continue;
+        try {
+          const slotId = await this.blockchain.addCandidateOnChain({
+            onChainElectionId: BigInt(election.onChainElectionId),
+            name: opt.label,
+            description: opt.description ?? '',
+            imageUrl: '',
+            walletAddress,
+          });
+          opt.onChainSlotId = Number(slotId);
+          await this.optionRepo.save(opt);
+          this.logger.log(`Proposal option ${opt.id} published on-chain as slot ${slotId}`);
+        } catch (err: any) {
+          this.logger.error(`Publishing proposal option ${opt.id} failed: ${err.message}`);
+        }
+      }
+      return;
+    }
+
+    const approved = await this.candidateRepo.find({
+      where: { electionId, status: CandidateStatus.APPROVED },
+    });
+    for (const cand of approved) {
+      if (cand.onChainCandidateIndex !== null && cand.onChainCandidateIndex !== undefined) continue;
+      try {
+        await this.publishCandidateOnChain(electionId, cand.id);
+      } catch (err: any) {
+        this.logger.error(`Publishing candidate ${cand.id} on-chain failed: ${err.message}`);
+      }
+    }
   }
 
   // ─────────────────── Publish candidate on-chain ────────────────────────────
@@ -197,6 +329,10 @@ export class VotingService {
   ): Promise<{ txHash: string; candidateId: string; votedAt: Date }> {
     // ── 1. Election checks ──────────────────────────────────────────────────
     const election = await this.requireElection(electionId);
+
+    if (election.kind === ElectionKind.PROPOSAL) {
+      throw new BadRequestException('This is a decision vote. Use POST /proposals/:id/vote.');
+    }
 
     if (election.status !== ElectionStatus.ACTIVE) {
       throw new BadRequestException(
@@ -287,6 +423,10 @@ export class VotingService {
    */
   async getResults(electionId: string) {
     const election = await this.requireElection(electionId);
+
+    if (election.kind === ElectionKind.PROPOSAL) {
+      throw new BadRequestException('This is a decision vote. Use GET /proposals/:id/results.');
+    }
 
     if (!election.onChainElectionId) {
       throw new BadRequestException(

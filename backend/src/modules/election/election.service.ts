@@ -11,13 +11,16 @@ import {
   BeforeApplicationShutdown,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Repository, DataSource, In } from 'typeorm';
 
-import { Election, ElectionStatus, ElectionType } from './entities/election.entity.js';
+import { Election, ElectionKind, ElectionStatus, ElectionType } from './entities/election.entity.js';
+
+/** Emitted whenever an election/proposal transitions to ENDED. Payload: { electionId, kind } */
+export const ELECTION_ENDED_EVENT = 'election.ended';
 import { EligibilityRule } from './entities/eligibility-rule.entity.js';
 import { ElectionVoter } from './entities/election-voter.entity.js';
 import { Employee, EmployeeStatus } from '../employee/employee.entity.js';
-import { Candidate, CandidateStatus } from '../candidate/entities/candidate.entity.js';
 import { VotingService } from '../voting/voting.service.js';
 
 import { OrganizationalUnitService } from '../organizational-unit/organizational-unit.service.js';
@@ -59,15 +62,17 @@ export class ElectionService implements OnApplicationBootstrap, BeforeApplicatio
     @InjectRepository(Employee)
     private readonly employeeRepo: Repository<Employee>,
 
-    @InjectRepository(Candidate)
-    private readonly candidateRepo: Repository<Candidate>,
-
     @Inject(forwardRef(() => VotingService))
     private readonly votingService: VotingService,
 
     private readonly orgUnitService: OrganizationalUnitService,
     private readonly dataSource: DataSource,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
+
+  private emitEnded(election: Election) {
+    this.eventEmitter.emit(ELECTION_ENDED_EVENT, { electionId: election.id, kind: election.kind });
+  }
 
   onApplicationBootstrap() {
     this.syncTimeBasedStatuses().catch((err) => {
@@ -128,10 +133,14 @@ export class ElectionService implements OnApplicationBootstrap, BeforeApplicatio
       .catch(() => {});
   }
 
-  async findAll(organizationId?: string, status?: ElectionStatus): Promise<Election[]> {
+  async findAll(
+    organizationId?: string,
+    status?: ElectionStatus,
+    kind: ElectionKind = ElectionKind.ELECTION,
+  ): Promise<Election[]> {
     await this.fastSyncEndedElections();
 
-    const where: Partial<Record<keyof Election, unknown>> = {};
+    const where: Partial<Record<keyof Election, unknown>> = { kind };
     if (organizationId) where.organizationId = organizationId;
     if (status)         where.status = status;
 
@@ -207,34 +216,29 @@ export class ElectionService implements OnApplicationBootstrap, BeforeApplicatio
         await this.electionRepo.save(election);
       }
 
+      // 0. Proposals anchor their eligible-voter count on-chain, so the roll
+      //    must be final *before* publishing (quorum can't be gamed later).
+      if (election.kind === ElectionKind.PROPOSAL && !election.onChainElectionId) {
+        await this.computeEligibleVoters(id);
+        election = await this.findOne(id);
+      }
+
       // 1. Publish on-chain if not already published
       if (!election.onChainElectionId) {
         this.logger.log(`Publishing election ${id} on-chain before activating...`);
-        const pub = await this.votingService.publishElectionOnChain(id, {});
-        election.onChainElectionId = pub.onChainElectionId;
+        await this.votingService.publishElectionOnChain(id, {});
+        // Reload: publishing persists onChainElectionId, onChainPublishBlock and
+        // (for proposals) documentHash/eligibleCountAtPublish. Saving the stale
+        // object below would overwrite them with null.
+        election = await this.findOne(id);
       }
 
       // 2. Set status to ACTIVE
       election.status = ElectionStatus.ACTIVE;
       await this.electionRepo.save(election);
 
-      // 3. Publish all approved candidates to blockchain if not already on-chain
-      const approvedCandidates = await this.candidateRepo.find({
-        where: { electionId: id, status: CandidateStatus.APPROVED },
-      });
-      for (const cand of approvedCandidates) {
-        const fresh = await this.candidateRepo.findOne({ where: { id: cand.id } });
-        if (fresh && (fresh.onChainCandidateIndex === null || fresh.onChainCandidateIndex === undefined)) {
-          try {
-            this.logger.log(`Publishing candidate ${fresh.id} on-chain for election ${id}...`);
-            const pubRes = await this.votingService.publishCandidateOnChain(id, fresh.id);
-            fresh.onChainCandidateIndex = pubRes.onChainCandidateIndex;
-            await this.candidateRepo.save(fresh);
-          } catch (err: any) {
-            this.logger.error(`Error auto-publishing candidate ${fresh.id} on-chain: ${err.message}`);
-          }
-        }
-      }
+      // 3. Publish ballot entries (approved candidates, or proposal options)
+      await this.votingService.publishBallotEntries(id);
 
       // 4. Ensure voter roll is computed
       if (!election.votersComputed) {
@@ -281,6 +285,7 @@ export class ElectionService implements OnApplicationBootstrap, BeforeApplicatio
           this.logger.log(`Election ${el.id} (${el.title}) reached end time (${el.endDate}). Auto-ending election.`);
           el.status = ElectionStatus.ENDED;
           await this.electionRepo.save(el);
+          this.emitEnded(el);
           continue;
         }
 
@@ -316,23 +321,11 @@ export class ElectionService implements OnApplicationBootstrap, BeforeApplicatio
           continue;
         }
 
-        // 4. Self-healing: if election is ACTIVE and on-chain, check if any APPROVED candidate missed deployment
+        // 4. Self-healing: if ACTIVE and on-chain, publish any ballot entry that missed deployment
         if (el.status === ElectionStatus.ACTIVE && el.onChainElectionId && now < end) {
-          const approvedCandidates = await this.candidateRepo.find({
-            where: { electionId: el.id, status: CandidateStatus.APPROVED },
+          await this.votingService.publishBallotEntries(el.id).catch((err: any) => {
+            this.logger.error(`Self-healing ballot publish failed for ${el.id}: ${err.message}`);
           });
-          for (const cand of approvedCandidates) {
-            if (cand.onChainCandidateIndex === null || cand.onChainCandidateIndex === undefined) {
-              try {
-                this.logger.log(`Self-healing: Auto-publishing missing candidate ${cand.id} on-chain for active election ${el.id}...`);
-                const pubRes = await this.votingService.publishCandidateOnChain(el.id, cand.id);
-                cand.onChainCandidateIndex = pubRes.onChainCandidateIndex;
-                await this.candidateRepo.save(cand);
-              } catch (err: any) {
-                this.logger.error(`Self-healing candidate publish failed for ${cand.id}: ${err.message}`);
-              }
-            }
-          }
         }
       }
     } finally {
@@ -360,7 +353,9 @@ export class ElectionService implements OnApplicationBootstrap, BeforeApplicatio
         election.endDate = now;
       }
       election.status = ElectionStatus.ENDED;
-      return this.electionRepo.save(election);
+      const saved = await this.electionRepo.save(election);
+      this.emitEnded(saved);
+      return saved;
     }
 
     election.status = dto.status;
@@ -590,11 +585,14 @@ export class ElectionService implements OnApplicationBootstrap, BeforeApplicatio
    * Returns all elections created by the given employee.
    * Used by election creators to manage their own elections.
    */
-  async getElectionsCreatedByMe(employeeId: string): Promise<Election[]> {
+  async getElectionsCreatedByMe(
+    employeeId: string,
+    kind: ElectionKind = ElectionKind.ELECTION,
+  ): Promise<Election[]> {
     await this.syncTimeBasedStatuses().catch(() => {});
 
     return this.electionRepo.find({
-      where: { createdByEmployeeId: employeeId },
+      where: { createdByEmployeeId: employeeId, kind },
       order: { createdAt: 'DESC' },
     });
   }
@@ -603,7 +601,10 @@ export class ElectionService implements OnApplicationBootstrap, BeforeApplicatio
    * Returns all elections the given employee is eligible for.
    * Only returns elections where voters have been computed.
    */
-  async getMyElections(employeeId: string): Promise<Election[]> {
+  async getMyElections(
+    employeeId: string,
+    kind: ElectionKind = ElectionKind.ELECTION,
+  ): Promise<Election[]> {
     await this.syncTimeBasedStatuses().catch(() => {});
 
     // Automatically compute voters for any elections that haven't been computed yet
@@ -623,7 +624,7 @@ export class ElectionService implements OnApplicationBootstrap, BeforeApplicatio
 
     const electionIds = voterRows.map((v) => v.electionId);
     return this.electionRepo.find({
-      where: { id: In(electionIds) },
+      where: { id: In(electionIds), kind },
       order: { startDate: 'DESC' },
     });
   }

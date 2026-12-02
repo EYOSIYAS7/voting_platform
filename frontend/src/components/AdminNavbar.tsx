@@ -10,6 +10,7 @@ import {
   Building2,
   Users,
   Vote,
+  Gavel,
   LogOut,
   ExternalLink,
   Sun,
@@ -34,6 +35,7 @@ export function AdminNavbar() {
     { href: '/admin/organization', label: 'Organization & Units', icon: Building2, exact: false },
     { href: '/admin/employees', label: 'Employees & Access', icon: Users, exact: false },
     { href: '/admin/elections', label: 'Elections (Audit)', icon: Vote, exact: false },
+    { href: '/admin/decisions', label: 'Decisions (Audit)', icon: Gavel, exact: false },
   ];
 
   const isActive = (href: string, exact: boolean) =>

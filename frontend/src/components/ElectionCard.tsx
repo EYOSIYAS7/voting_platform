@@ -8,6 +8,10 @@ import styles from './ElectionCard.module.css';
 interface Props {
   election: Election;
   candidateCount?: number;
+  /** Override the link target (e.g. decision votes live under /decisions) */
+  href?: string;
+  /** Override the count label (e.g. "option" for decision votes) */
+  countNoun?: string;
 }
 
 const STATUS_CONFIG: Record<ElectionStatus, { label: string; cls: string }> = {
@@ -19,7 +23,7 @@ const STATUS_CONFIG: Record<ElectionStatus, { label: string; cls: string }> = {
   [ElectionStatus.CANCELLED]:    { label: 'Cancelled',       cls: 'status-ended' },
 };
 
-export function ElectionCard({ election, candidateCount }: Props) {
+export function ElectionCard({ election, candidateCount, href, countNoun = 'candidate' }: Props) {
   const cfg = STATUS_CONFIG[election.status] ?? STATUS_CONFIG[ElectionStatus.ENDED];
 
   const isActive = election.status === ElectionStatus.ACTIVE;
@@ -46,7 +50,7 @@ export function ElectionCard({ election, candidateCount }: Props) {
   const action = isEnded ? 'Results' : isActive ? 'Vote' : 'Details';
 
   return (
-    <Link href={`/elections/${election.id}`} className={styles.row}>
+    <Link href={href ?? `/elections/${election.id}`} className={styles.row}>
       <div className={styles.main}>
         <div className={styles.titleRow}>
           <h3 className={styles.title}>{election.title}</h3>
@@ -60,7 +64,7 @@ export function ElectionCard({ election, candidateCount }: Props) {
         <div className={styles.meta}>
           {candidateCount !== undefined && (
             <span>
-              {candidateCount} candidate{candidateCount !== 1 ? 's' : ''}
+              {candidateCount} {countNoun}{candidateCount !== 1 ? 's' : ''}
             </span>
           )}
           {countdownTarget && countdownLabel && (
